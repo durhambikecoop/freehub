@@ -24,8 +24,9 @@ nginx in front (no Apache needed), HTTPS, backups and the cutover from the old s
 The app needs no schema changes or migrations to run on the old database. Everyone has to log in once after the
 switch, because the session cookie format changed.
 
-`scripts/manage_user.py` creates a user (`create <login> <email> <org_key>`), resets a password (`password <login>`)
-or grants the site-wide admin role (`admin <login>`).
+`scripts/manage_user.py` creates a manager (`create <login> <email> <org_key>`) or a super admin
+(`create <login> <email> <org_key> --admin`), sets a password (`password <login>`), and changes an existing
+user's access (`admin <login>`, `manager <login>`). Super admins can also do all of this from the Users page.
 
 ## Layout
 

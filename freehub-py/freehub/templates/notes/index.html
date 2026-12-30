@@ -19,8 +19,10 @@
     <td>{{ datetime_long(note.created_at) or '' }}</td>
     <td>{{ user_link(note.created_by_id) or '' }}</td>
     <td>{{ link_to('Show', note_path(organization, person.id, note.id)) }}</td>
+    {% if is_admin() %}
     <td>{{ link_to('Edit', edit_note_path(organization, person.id, note.id)) }}</td>
     <td>{{ link_to('Remove', note_path(organization, person.id, note.id), confirm='Are you sure?', method='delete') }}</td>
+    {% endif %}
   </tr>
   {% endfor %}
 </table>

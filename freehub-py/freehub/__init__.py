@@ -7,11 +7,11 @@ import os
 from datetime import timedelta
 from urllib.parse import parse_qs
 
-from flask import Flask, abort, g, request, send_from_directory
+from flask import Flask, abort, g, redirect, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import safe_join
 
-from . import auth, models
+from . import auth, models, urls
 from .db import make_engine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,6 +107,13 @@ def create_app(config=None):
             g.timezone_name = g.organization.timezone
         if view is not None and not getattr(view, "public", False) and not auth.logged_in():
             return auth.access_denied()
+        user = g.get("current_user")
+        if view is not None and user and models.must_change_password(user):
+            controller, action = (request.endpoint.split(".") + ["", ""])[:2]
+            own_account = controller == "users" and action in ("edit", "update") and args.get("id") == user.id
+            if not own_account and controller != "sessions":
+                auth.flash("Please choose a new password before you continue.")
+                return redirect(urls.edit_user_path(user.id))
         if "person_id" in args:
             if g.organization is None:
                 return auth.permission_denied()

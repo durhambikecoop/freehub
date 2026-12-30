@@ -866,38 +866,120 @@ def user_roles(user_id):
     return recs(conn().execute(select(r).select_from(r.join(ru, ru.c.role_id == r.c.id)).where(ru.c.user_id == user_id)))
 
 
+# Access tiers live in the existing roles / roles_users tables, as in the Rails app:
+#   super admin  - the site-wide "admin" role (no organization)
+#   manager      - the "manager" role of an organization (the Rails app's role, unchanged)
+# "must_change_password" (no organization) marks a user who must choose a new password at their next login.
+ADMIN = "admin"
+MANAGER = "manager"
+MUST_CHANGE_PASSWORD = "must_change_password"
+TIERS = (("Manager", MANAGER), ("Super admin", ADMIN))
+
+
+def _has_global_role(user, name):
+    return bool(user) and any(r.name == name and r.authorizable_id is None for r in user_roles(user.id))
+
+
 def user_is_admin(user):
-    return bool(user) and any(r.name == "admin" and r.authorizable_id is None for r in user_roles(user.id))
+    return _has_global_role(user, ADMIN)
 
 
-def user_manages(user, org):
+def user_member_of(user, org):
+    """Manager access to org: the manager role of that organization."""
     if not user or not org:
         return False
-    return any(r.name == "manager" and r.authorizable_type == "Organization" and r.authorizable_id == org.id
+    return any(r.name == MANAGER and r.authorizable_type == "Organization" and r.authorizable_id == org.id
                for r in user_roles(user.id))
 
 
 def user_organization(user):
-    """The first organization the user manages (is_manager_for_what.first)."""
+    """The user's organization: the first one they are a manager of (is_manager_for_what.first)."""
     if not user:
         return None
     for r in user_roles(user.id):
-        if r.name == "manager" and r.authorizable_type == "Organization":
+        if r.name == MANAGER and r.authorizable_type == "Organization":
             org = organization_by_id(r.authorizable_id)
             if org:
                 return org
     return None
 
 
-def grant_manager(user_id, org_id):
-    r, ru = t.roles, t.roles_users
+def user_tier(user):
+    """ADMIN, MANAGER, or None for an account with no access."""
+    if user_is_admin(user):
+        return ADMIN
+    if user_organization(user):
+        return MANAGER
+    return None
+
+
+def _role_id(name, org_id=None, create=True):
+    r = t.roles
+    stmt = select(r.c.id).where(r.c.name == name)
+    if org_id is None:
+        stmt = stmt.where(r.c.authorizable_id.is_(None))
+    else:
+        stmt = stmt.where(r.c.authorizable_type == "Organization", r.c.authorizable_id == org_id)
+    row = conn().execute(stmt.order_by(r.c.id.asc()).limit(1)).first()
+    if row or not create:
+        return row[0] if row else None
     now = utcnow()
-    role = rec(conn().execute(select(r).where(r.c.name == "manager", r.c.authorizable_type == "Organization",
-                                              r.c.authorizable_id == org_id)).first())
-    role_id = role.id if role else conn().execute(insert(r).values(
-        name="manager", authorizable_type="Organization", authorizable_id=org_id,
-        created_at=now, updated_at=now)).inserted_primary_key[0]
+    return conn().execute(insert(r).values(
+        name=name, authorizable_type="Organization" if org_id is not None else None,
+        authorizable_id=org_id, created_at=now, updated_at=now)).inserted_primary_key[0]
+
+
+def grant_role(user_id, name, org_id=None):
+    """Give user_id the role (once)."""
+    ru = t.roles_users
+    role_id = _role_id(name, org_id)
+    if conn().execute(select(ru.c.user_id).where(ru.c.user_id == user_id, ru.c.role_id == role_id)).first():
+        return
+    now = utcnow()
     conn().execute(insert(ru).values(user_id=user_id, role_id=role_id, created_at=now, updated_at=now))
+
+
+def revoke_role(user_id, name, org_id=None):
+    role_id = _role_id(name, org_id, create=False)
+    if role_id is not None:
+        ru = t.roles_users
+        conn().execute(delete(ru).where(ru.c.user_id == user_id, ru.c.role_id == role_id))
+
+
+def set_user_tier(user_id, tier, org_id):
+    """Make the user a manager of org_id, plus super admin when tier is ADMIN."""
+    user = find_user(user_id)
+    if not user_member_of(user, organization_by_id(org_id)):
+        grant_role(user_id, MANAGER, org_id)
+    if tier == ADMIN:
+        grant_role(user_id, ADMIN)
+    else:
+        revoke_role(user_id, ADMIN)
+
+
+def remove_access(user_id):
+    """Take away every tier: the site-wide admin role and all organization roles. The account stays."""
+    r, ru = t.roles, t.roles_users
+    role_ids = select(r.c.id).where(or_(and_(r.c.name == ADMIN, r.c.authorizable_id.is_(None)),
+                                        and_(r.c.name == MANAGER, r.c.authorizable_type == "Organization")))
+    conn().execute(delete(ru).where(ru.c.user_id == user_id, ru.c.role_id.in_(role_ids)))
+
+
+def admin_count():
+    r, ru = t.roles, t.roles_users
+    return conn().execute(select(func.count(func.distinct(ru.c.user_id))).select_from(ru.join(r, ru.c.role_id == r.c.id))
+                          .where(r.c.name == ADMIN, r.c.authorizable_id.is_(None))).scalar()
+
+
+def must_change_password(user):
+    return _has_global_role(user, MUST_CHANGE_PASSWORD)
+
+
+def set_must_change_password(user_id, value):
+    if value:
+        grant_role(user_id, MUST_CHANGE_PASSWORD)
+    else:
+        revoke_role(user_id, MUST_CHANGE_PASSWORD)
 
 
 USER_FIELDS = ("name", "login", "email", "password", "password_confirmation")

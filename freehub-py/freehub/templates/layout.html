@@ -45,7 +45,7 @@
           {{ tab_item('Home', organization_path(organization)) }}
           {{ tab_item('Visits', today_visits_path(organization)) }}
           {{ tab_item('Reports', report_path(organization, 'index')) }}
-          {% if is_manager(organization) %}
+          {% if is_admin() %}
           {{ tab_item('Settings', edit_organization_path(organization)) }}
           {% endif %}
           {% else %}

@@ -15,5 +15,5 @@
   {{ labeled_value('Note', note_text(note)) }}
   {{ userstamp_labeled_values(service) }}
 </ul>
-{{ link_to('Edit', edit_service_path(organization, person.id, service.id)) }}
+{% if is_admin() %}{{ link_to('Edit', edit_service_path(organization, person.id, service.id)) }}{% endif %}
 {% endblock %}

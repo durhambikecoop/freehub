@@ -5,5 +5,5 @@
   {{ labeled_value('Notable', note.notable_type ~ " (" ~ note.notable_id ~ ")") }}
   {{ labeled_value('Text', note_text(note)) }}
 </ul>
-{{ link_to('Edit', edit_note_path(organization, person.id, note.id)) }}
+{% if is_admin() %}{{ link_to('Edit', edit_note_path(organization, person.id, note.id)) }}{% endif %}
 {% endblock %}

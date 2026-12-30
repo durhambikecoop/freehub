@@ -1,11 +1,19 @@
 {% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
 {% block content %}
 <h1>New user</h1>
+<p>The user gets the usual signup email with their login, this password and an activation link. They must choose a new password the first time they log in.</p>
 {{ error_messages_for('user', errors) }}
 {{ form_for('user', {'id': None}, users_path()) }}
   <ul>
     {% include "users/_form.html" %}
-    <li>{{ submit('user', 'Sign Up') }}</li>
+    {% call labeled_input('Access', for_='tier') %}{{ select('user', 'tier', tier_choices, user, errors) }}{% endcall %}
+    {% if org_choices|length > 1 %}
+    {% call labeled_input('Organization', for_='organization_id') %}{{ select('user', 'organization_id', org_choices, user, errors) }}{% endcall %}
+    {% elif org_choices %}
+    {{ hidden_field_tag('user[organization_id]', org_choices[0][1]) }}
+    {% endif %}
+    <li>{{ submit('user', 'Create') }}</li>
   </ul>
 </form>
 {% endblock %}

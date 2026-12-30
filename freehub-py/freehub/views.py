@@ -38,7 +38,7 @@ def register_views(app):
     app.jinja_env.globals.update(HELPERS)
     app.jinja_env.globals.update(u.URLS)
     app.jinja_env.globals.update(
-        m=m, g=g, logged_in=auth.logged_in, is_manager=auth.is_manager, is_admin=auth.is_admin,
+        m=m, g=g, logged_in=auth.logged_in, is_member=auth.is_member, is_admin=auth.is_admin,
         zone_name=zone_name, today=today, server_today=server_today, utcnow=utcnow,
         user_home_path=user_home_path, notable_link=notable_link, user_link=user_link,
         userstamp_labeled_values=userstamp_labeled_values, ruby_str=ruby_str,
@@ -162,14 +162,14 @@ def organizations_index():
 
 
 @route("/organizations/new", "organizations", "new")
-@public
+@permit("admin")
 def organizations_new():
     return render("organizations/new.html", org=m.organization_attrs({}), user=m.Record(),
                   org_errors=None, user_errors=None, organization=None)
 
 
 @route("/organizations", "organizations", "create", methods=["POST"])
-@public
+@permit("admin")
 def organizations_create():
     org = m.organization_attrs(form_dict("organization"))
     user = m.user_attrs(form_dict("user"))
@@ -180,8 +180,8 @@ def organizations_create():
         password = user.get("password")
         m.save_user(user)
         mail.signup_notification(user, password)
-        m.grant_manager(user.id, org.id)
-        auth.set_current_user(m.find_user(user.id))
+        m.grant_role(user.id, m.MANAGER, org.id)
+        m.set_must_change_password(user.id, True)
         flash("Organization was successfully created.")
         return redirect(u.organization_path(org))
     return render("organizations/new.html", org=org, user=user, org_errors=org_errors,
@@ -206,7 +206,7 @@ def organizations_show(organization_key=None, id=None):
     return _organizations_show()
 
 
-@permit("manager")
+@permit("member")
 def _organizations_show():
     return render("organizations/show.html")
 
@@ -219,7 +219,7 @@ def organizations_edit(organization_key=None, id=None):
     return _organizations_edit()
 
 
-@permit("manager")
+@permit("admin")
 def _organizations_edit():
     return render("organizations/edit.html", org=g.organization, errors=None)
 
@@ -232,7 +232,7 @@ def organizations_update(organization_key=None, id=None):
     return _organizations_update()
 
 
-@permit("manager")
+@permit("admin")
 def _organizations_update():
     org = m.organization_attrs(form_dict("organization"), g.organization)
     errors = m.validate_organization(org, existing_id=org.id)
@@ -271,7 +271,7 @@ def _person_or_404(id):
 
 
 @route("/<organization_key>/people/<int:id>", "people", "show")
-@permit("manager")
+@permit("member")
 def people_show(organization_key, id):
     person = _person_or_404(id)
     services = m.person_services(person.id)
@@ -293,13 +293,13 @@ def people_show(organization_key, id):
 
 
 @route("/<organization_key>/people/new", "people", "new")
-@permit("manager")
+@permit("member")
 def people_new(organization_key):
     return render("people/new.html", record=m.new_person(), errors=None)
 
 
 @route("/<organization_key>/people", "people", "create", methods=["POST"])
-@permit("manager")
+@permit("member")
 def people_create(organization_key):
     base = m.new_person()
     base["organization_id"] = g.organization.id
@@ -320,14 +320,14 @@ def people_create(organization_key):
 
 
 @route("/<organization_key>/people/<int:id>/edit", "people", "edit")
-@permit("manager")
+@permit("member")
 def people_edit(organization_key, id):
     person = _person_or_404(id)
     return render("people/edit.html", record=person, errors=None)
 
 
 @route("/<organization_key>/people/<int:id>", "people", "update", methods=["PUT"])
-@permit("manager")
+@permit("member")
 def people_update(organization_key, id):
     original = _person_or_404(id)
     person = m.person_attrs(form_dict("person"), original)
@@ -339,7 +339,7 @@ def people_update(organization_key, id):
 
 
 @route("/<organization_key>/people/<int:id>", "people", "destroy", methods=["DELETE"])
-@permit("manager")
+@permit("member")
 def people_destroy(organization_key, id):
     _person_or_404(id)
     m.destroy_person(id)
@@ -348,7 +348,7 @@ def people_destroy(organization_key, id):
 
 
 @route("/<organization_key>/people/auto_complete_for_person_full_name", "people", "auto_complete")
-@permit("manager")
+@permit("member")
 def people_auto_complete(organization_key):
     name = request.args.get("person[full_name]", "")
     stmt = m.people_for_org_stmt(g.organization).where(
@@ -374,7 +374,7 @@ def _visit_or_404(id):
 
 
 @route("/<organization_key>/people/<int:person_id>/visits", "visits", "index")
-@permit("manager")
+@permit("member")
 def visits_index(organization_key, person_id):
     page, size = m.page_args(request.args)
     visits = m.paginate(m.person_visits_stmt(person_id), page, 20)
@@ -382,20 +382,20 @@ def visits_index(organization_key, person_id):
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/<int:id>", "visits", "show")
-@permit("manager")
+@permit("member")
 def visits_show(organization_key, person_id, id):
     visit = _visit_or_404(id)
     return render("visits/show.html", visit=visit, note=m.note_for("Visit", visit.id))
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/new", "visits", "new")
-@permit("manager")
+@permit("member")
 def visits_new(organization_key, person_id):
     return render("visits/new.html", visit=m.new_visit(), note=None, errors=None)
 
 
 @route("/<organization_key>/people/<int:person_id>/visits", "visits", "create", methods=["POST"])
-@permit("manager")
+@permit("member")
 def visits_create(organization_key, person_id):
     visit = m.visit_attrs(form_dict("visit"), m.new_visit(arrived_at=None, volunteer=None), creating=True)
     note_text = form_dict("note").get("text") if has_form("note") else None
@@ -409,14 +409,14 @@ def visits_create(organization_key, person_id):
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/<int:id>/edit", "visits", "edit")
-@permit("manager")
+@permit("member")
 def visits_edit(organization_key, person_id, id):
     visit = _visit_or_404(id)
     return render("visits/edit.html", visit=visit, note=m.note_for("Visit", visit.id), errors=None)
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/<int:id>", "visits", "update", methods=["PUT"])
-@permit("manager")
+@permit("member")
 def visits_update(organization_key, person_id, id):
     visit = m.visit_attrs(form_dict("visit"), _visit_or_404(id))
     if has_form("note"):
@@ -441,19 +441,19 @@ def _sign(id, field, verb):
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/<int:id>/sign_in", "visits", "sign_in", methods=["PUT"])
-@permit("manager")
+@permit("member")
 def visits_sign_in(organization_key, person_id, id):
     return _sign(id, "start_at", "in")
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/<int:id>/sign_out", "visits", "sign_out", methods=["PUT"])
-@permit("manager")
+@permit("member")
 def visits_sign_out(organization_key, person_id, id):
     return _sign(id, "end_at", "out")
 
 
 @route("/<organization_key>/people/<int:person_id>/visits/<int:id>", "visits", "destroy", methods=["DELETE"])
-@permit("manager")
+@permit("member")
 def visits_destroy(organization_key, person_id, id):
     _visit_or_404(id)
     m.destroy_visit(id)
@@ -462,7 +462,7 @@ def visits_destroy(organization_key, person_id, id):
 
 
 @route("/<organization_key>/visits/<int:year>/<int:month>/<int:day>", "visits", "day")
-@permit("manager")
+@permit("member")
 def visits_day(organization_key, year, month, day):
     try:
         the_day = date(year, month, day)
@@ -488,7 +488,7 @@ def _service_or_404(id):
 
 
 @route("/<organization_key>/people/<int:person_id>/services", "services", "index")
-@permit("manager")
+@permit("member")
 def services_index(organization_key, person_id):
     page, _ = m.page_args(request.args)
     services = m.paginate(m.person_services_stmt(person_id), page, 20)
@@ -496,20 +496,20 @@ def services_index(organization_key, person_id):
 
 
 @route("/<organization_key>/people/<int:person_id>/services/<int:id>", "services", "show")
-@permit("manager")
+@permit("member")
 def services_show(organization_key, person_id, id):
     s = _service_or_404(id)
     return render("services/show.html", service=s, note=m.note_for("Service", s.id))
 
 
 @route("/<organization_key>/people/<int:person_id>/services/new", "services", "new")
-@permit("manager")
+@permit("member")
 def services_new(organization_key, person_id):
     return render("services/new.html", service=m.new_service(), note=None, errors=None)
 
 
 @route("/<organization_key>/people/<int:person_id>/services", "services", "create", methods=["POST"])
-@permit("manager")
+@permit("member")
 def services_create(organization_key, person_id):
     base = m.Record(id=None, start_date=None, end_date=None, paid=False, volunteered=False, service_type_id=None)
     s = m.service_attrs(form_dict("service"), base, creating=True)
@@ -524,14 +524,14 @@ def services_create(organization_key, person_id):
 
 
 @route("/<organization_key>/people/<int:person_id>/services/<int:id>/edit", "services", "edit")
-@permit("manager")
+@permit("admin")
 def services_edit(organization_key, person_id, id):
     s = _service_or_404(id)
     return render("services/edit.html", service=s, note=m.note_for("Service", s.id), errors=None)
 
 
 @route("/<organization_key>/people/<int:person_id>/services/<int:id>", "services", "update", methods=["PUT"])
-@permit("manager")
+@permit("admin")
 def services_update(organization_key, person_id, id):
     s = m.service_attrs(form_dict("service"), _service_or_404(id))
     if has_form("note"):
@@ -544,7 +544,7 @@ def services_update(organization_key, person_id, id):
 
 
 @route("/<organization_key>/people/<int:person_id>/services/<int:id>", "services", "destroy", methods=["DELETE"])
-@permit("manager")
+@permit("admin")
 def services_destroy(organization_key, person_id, id):
     _service_or_404(id)
     m.destroy_service(id)
@@ -562,25 +562,25 @@ def _note_or_404(id):
 
 
 @route("/<organization_key>/people/<int:person_id>/notes", "notes", "index")
-@permit("manager")
+@permit("member")
 def notes_index(organization_key, person_id):
     return render("notes/index.html", notes=m.notes_for_person(person_id))
 
 
 @route("/<organization_key>/people/<int:person_id>/notes/<int:id>", "notes", "show")
-@permit("manager")
+@permit("member")
 def notes_show(organization_key, person_id, id):
     return render("notes/show.html", note=_note_or_404(id))
 
 
 @route("/<organization_key>/people/<int:person_id>/notes/new", "notes", "new")
-@permit("manager")
+@permit("member")
 def notes_new(organization_key, person_id):
     return render("notes/new.html", note=m.Record(id=None, text=None), errors=None)
 
 
 @route("/<organization_key>/people/<int:person_id>/notes", "notes", "create", methods=["POST"])
-@permit("manager")
+@permit("member")
 def notes_create(organization_key, person_id):
     text = form_dict("note").get("text")
     m.insert_note("Person", person_id, text)
@@ -589,13 +589,13 @@ def notes_create(organization_key, person_id):
 
 
 @route("/<organization_key>/people/<int:person_id>/notes/<int:id>/edit", "notes", "edit")
-@permit("manager")
+@permit("admin")
 def notes_edit(organization_key, person_id, id):
     return render("notes/edit.html", note=_note_or_404(id), errors=None)
 
 
 @route("/<organization_key>/people/<int:person_id>/notes/<int:id>", "notes", "update", methods=["PUT"])
-@permit("manager")
+@permit("admin")
 def notes_update(organization_key, person_id, id):
     note = _note_or_404(id)
     if has_form("note"):
@@ -605,7 +605,7 @@ def notes_update(organization_key, person_id, id):
 
 
 @route("/<organization_key>/people/<int:person_id>/notes/<int:id>", "notes", "destroy", methods=["DELETE"])
-@permit("manager")
+@permit("admin")
 def notes_destroy(organization_key, person_id, id):
     _note_or_404(id)
     m.destroy_note(id)
@@ -620,13 +620,13 @@ def _taggings_partial():
 
 
 @route("/<organization_key>/people/<int:person_id>/taggings", "taggings", "index")
-@permit("manager")
+@permit("member")
 def taggings_index(organization_key, person_id):
     return _taggings_partial()
 
 
 @route("/<organization_key>/people/<int:person_id>/taggings", "taggings", "create", methods=["POST"])
-@permit("manager")
+@permit("member")
 def taggings_create(organization_key, person_id):
     m.add_tag(person_id, request.form.get("id"))
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -635,7 +635,7 @@ def taggings_create(organization_key, person_id):
 
 
 @route("/<organization_key>/people/<int:person_id>/taggings/<int:id>", "taggings", "destroy", methods=["DELETE"])
-@permit("manager")
+@permit("member")
 def taggings_destroy(organization_key, person_id, id):
     m.remove_tagging(person_id, id)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -644,7 +644,7 @@ def taggings_destroy(organization_key, person_id, id):
 
 
 @route("/<organization_key>/tags/<int:id>", "tags", "show")
-@permit("manager")
+@permit("member")
 def tags_show(organization_key, id):
     tag = m.find_tag(id)
     if tag is None:
@@ -675,7 +675,7 @@ def _wants_csv(fmt):
 
 @route("/<organization_key>/reports", "reports", "index")
 @route("/<organization_key>/reports/index", "reports", "index")
-@permit("manager")
+@permit("member")
 def reports_index(organization_key):
     return render("reports/index.html")
 
@@ -686,7 +686,7 @@ def _drop_empty(d):
 
 @route("/<organization_key>/reports/visits", "reports", "visits")
 @route("/<organization_key>/reports/visits.<fmt>", "reports", "visits")
-@permit("manager")
+@permit("member")
 def reports_visits(organization_key, fmt=None):
     params = nested_params(request.args, "report")
     if params is not None:
@@ -721,7 +721,7 @@ def reports_visits(organization_key, fmt=None):
 
 @route("/<organization_key>/reports/services", "reports", "services")
 @route("/<organization_key>/reports/services.<fmt>", "reports", "services")
-@permit("manager")
+@permit("member")
 def reports_services(organization_key, fmt=None):
     params = nested_params(request.args, "report")
     if params is not None:
@@ -763,7 +763,7 @@ def reports_services(organization_key, fmt=None):
 
 @route("/<organization_key>/reports/people", "reports", "people")
 @route("/<organization_key>/reports/people.<fmt>", "reports", "people")
-@permit("manager")
+@permit("member")
 def reports_people(organization_key, fmt=None):
     params = nested_params(request.args, "report")
     if params is not None:
@@ -799,7 +799,7 @@ def reports_people(organization_key, fmt=None):
 
 
 @route("/<organization_key>/reports/summary", "reports", "summary")
-@permit("manager")
+@permit("member")
 def reports_summary(organization_key):
     from .summary import VisitsSummary, chart_svg
     params = nested_params(request.args, "criteria")
@@ -830,6 +830,8 @@ def sessions_create():
             token, expires = m.remember_me(user)
             g.set_auth_cookie = (token, expires)
         flash("Logged in successfully")
+        if m.must_change_password(user):
+            return redirect(u.edit_user_path(user.id))
         return auth.redirect_back_or_default(user_home_path(user))
     flash("Log in failed")
     return render("sessions/new.html")
@@ -860,31 +862,82 @@ def _resolve_user(id):
     return user
 
 
+def _tier_choices():
+    return [(label, value) for label, value in m.TIERS]
+
+
+def _org_choices():
+    return [(org.name, org.id) for org in m.all_organizations()]
+
+
 @route("/users", "users", "index")
 @permit("admin")
 def users_index():
-    return render("users/index.html", users=m.all_users())
+    users = m.all_users()
+    rows = [{"user": user, "tier": m.user_tier(user), "org": m.user_organization(user)} for user in users]
+    return render("users/index.html", rows=rows, users=users, tier_choices=_tier_choices(),
+                  org_choices=_org_choices())
+
+
+def _new_user_form(user, errors):
+    return render("users/new.html", user=user, errors=errors, tier_choices=_tier_choices(),
+                  org_choices=_org_choices())
 
 
 @route("/users/new", "users", "new")
-@public
+@permit("admin")
 def users_new():
-    return render("users/new.html", user=m.Record(), errors=None)
+    orgs = m.all_organizations()
+    return _new_user_form(m.Record(tier=m.MANAGER, organization_id=orgs[0].id if orgs else None), None)
 
 
 @route("/users", "users", "create", methods=["POST"])
-@public
+@permit("admin")
 def users_create():
-    g.set_auth_cookie = "delete"
-    user = m.user_attrs(form_dict("user"))
+    form = form_dict("user")
+    user = m.user_attrs(form)
+    tier = form.get("tier") if form.get("tier") in (m.ADMIN, m.MANAGER) else m.MANAGER
+    org = m.organization_by_id(form.get("organization_id"))
+    user.update(tier=tier, organization_id=org.id if org else None)
     errors = m.save_user(user)
+    if not errors and org is None:
+        errors.add("organization_id", "can't be blank")
     if errors:
-        return render("users/new.html", user=user, errors=errors)
+        return _new_user_form(user, errors)
     mail.signup_notification(user, user.get("password"))
-    user = m.find_user(user.id)
-    auth.set_current_user(user)
-    flash("Thanks for signing up!")
-    return auth.redirect_back_or_default(user_home_path(user))
+    m.set_user_tier(user.id, tier, org.id)
+    m.set_must_change_password(user.id, True)
+    flash("User was successfully created.")
+    return redirect(u.users_path())
+
+
+@route("/users/<int:id>/tier", "users", "tier", methods=["PUT"])
+@permit("admin")
+def users_tier(id):
+    user = _resolve_user(id)
+    form = form_dict("user")
+    tier = form.get("tier")
+    org = m.user_organization(user) or m.organization_by_id(form.get("organization_id"))
+    if user.id == g.current_user.id:
+        flash("You can't change your own access.")
+    elif tier not in (m.ADMIN, m.MANAGER) or org is None:
+        flash("Choose a tier and an organization.")
+    else:
+        m.set_user_tier(user.id, tier, org.id)
+        flash(f"{user.login} is now {dict((v, k) for k, v in m.TIERS)[tier].lower()}.")
+    return redirect(u.users_path())
+
+
+@route("/users/<int:id>/access", "users", "remove_access", methods=["DELETE"])
+@permit("admin")
+def users_remove_access(id):
+    user = _resolve_user(id)
+    if user.id == g.current_user.id:
+        flash("You can't remove your own access.")
+    else:
+        m.remove_access(user.id)
+        flash(f"{user.login} no longer has access.")
+    return redirect(u.users_path())
 
 
 @route("/users/<int:id>", "users", "show")
@@ -912,9 +965,16 @@ def users_update(id):
 @permit("owner")
 def _users_update():
     user = m.user_attrs(form_dict("user"), g.user)
-    errors = m.save_user(user)
+    must_change = m.must_change_password(g.user) and g.user.id == g.current_user.id
+    if must_change and blank(user.get("password")):
+        errors = m.validate_user(user)
+        errors.add("password", "must be changed before you continue")
+    else:
+        errors = m.save_user(user)
     if errors:
         return render("users/edit.html", user=user, errors=errors)
+    if must_change:
+        m.set_must_change_password(user.id, False)
     flash("User was successfully updated.")
     return redirect(u.user_path(user.id))
 
@@ -976,6 +1036,7 @@ def users_reset(reset_code):
         if errors:
             return render("users/reset.html", user=user, errors=errors, reset_code=reset_code)
         m.update_user_columns(user.id, reset_code=None)
+        m.set_must_change_password(user.id, False)
         mail.reset_password(user)
         auth.set_current_user(m.find_user(user.id))
         flash(f"Password reset successfully for {user.email}")

@@ -116,11 +116,11 @@ def is_admin(user=None):
     return m.user_is_admin(user if user is not None else g.get("current_user"))
 
 
-def is_manager(org=None):
-    """permit? 'admin or (manager of :organization)'"""
+def is_member(org=None):
+    """Manager or super admin access to the organization."""
     user = g.get("current_user")
     org = org if org is not None else g.get("organization")
-    return bool(user) and (m.user_is_admin(user) or m.user_manages(user, org))
+    return bool(user) and (m.user_is_admin(user) or m.user_member_of(user, org))
 
 
 def store_location():
@@ -161,7 +161,9 @@ def public(view):
 
 
 def permit(rule):
-    """permit 'admin', 'admin or (manager of :organization)' or 'admin or (owner of :user)'."""
+    """Who may use a view. Super admins may use every view; otherwise
+    "member": manager of the request's organization, "owner": the user the URL is about,
+    "admin": super admins only."""
     def decorate(view):
         @wraps(view)
         def wrapper(*args, **kwargs):
@@ -178,8 +180,8 @@ def _permitted(rule):
         return False
     if m.user_is_admin(user):
         return True
-    if rule == "manager":
-        return m.user_manages(user, g.get("organization"))
+    if rule == "member":
+        return m.user_member_of(user, g.get("organization"))
     if rule == "owner":
         target = g.get("user")
         return target is not None and target.id == user.id

@@ -122,6 +122,14 @@ def edit_user_path(uid):
     return f"/users/{uid}/edit"
 
 
+def user_tier_path(uid):
+    return f"/users/{uid}/tier"
+
+
+def user_access_path(uid):
+    return f"/users/{uid}/access"
+
+
 def session_path():
     return "/session"
 

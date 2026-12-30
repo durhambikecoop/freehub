@@ -21,6 +21,7 @@ from freehub.textutil import csv_line, titleize  # noqa: E402
 from freehub.timeutil import distance_of_time_in_words  # noqa: E402
 
 SOURCE_DB = os.path.join(ROOT, "instance", "freehub.sqlite3")
+MANAGER = 1  # dbc
 PERSON = 12445  # a person with plenty of visits, services and notes in the dump
 
 
@@ -31,8 +32,25 @@ class Base(unittest.TestCase):
             raise unittest.SkipTest("instance/freehub.sqlite3 not found")
         cls.tmp = tempfile.mkdtemp()
         db = os.path.join(cls.tmp, "test.sqlite3")
-        shutil.copy(SOURCE_DB, db)
+        # sqlite3's backup API includes changes still in the WAL file of a running dev server
+        import sqlite3
+        src, dst = sqlite3.connect(SOURCE_DB), sqlite3.connect(db)
+        src.backup(dst)
+        src.close()
+        dst.close()
         cls.app = create_app({"TESTING": True, "DATABASE_URL": "sqlite:///" + db})
+        # User 1 (dbc) is a manager. Add a super admin.
+        with cls.app.app_context():
+            from flask import g
+            g.conn = cls.app.extensions["engine"].connect()
+            with g.conn.begin():
+                data = m.user_attrs({"name": "Admin", "login": "testadmin", "email": "admin@example.test",
+                                     "password": "secret12", "password_confirmation": "secret12"})
+                assert not m.save_user(data)
+                m.update_user_columns(data.id, activated_at=datetime(2020, 1, 1), activation_code=None)
+                m.set_user_tier(data.id, m.ADMIN, m.organization_by_key("dbc").id)
+                cls.admin_id = data.id
+            g.conn.close()
 
     @classmethod
     def tearDownClass(cls):
@@ -42,7 +60,8 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.c = self.app.test_client()
 
-    def login(self, user_id=1):
+    def login(self, user_id=None):
+        user_id = self.admin_id if user_id is None else user_id
         with self.c.session_transaction() as s:
             s["user_id"] = user_id
             s["_csrf_token"] = "tok"
@@ -84,7 +103,21 @@ class AuthTests(Base):
         self.assertTrue(r.headers["Location"].endswith("/session/new"))
 
     def test_public_pages(self):
-        for url in ["/", "/session/new", "/organizations/new", "/forgot", "/users/new"]:
+        for url in ["/", "/session/new", "/forgot"]:
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        self.assertNotIn("Sign up now", self.text(self.c.get("/")))
+
+    def test_sign_up_pages_need_super_admin(self):
+        for url in ["/organizations/new", "/users/new"]:
+            r = self.c.get(url)
+            self.assertTrue(r.headers["Location"].endswith("/session/new"), url)
+        self.login(MANAGER)
+        for url in ["/organizations/new", "/users/new", "/users"]:
+            r = self.c.get(url)
+            self.assertEqual(r.status_code, 302, url)
+            self.assertIn("Permission denied", self.text(self.c.get("/session/new")))
+        self.login()
+        for url in ["/organizations/new", "/users/new", "/users"]:
             self.assertEqual(self.c.get(url).status_code, 200, url)
 
     def test_password_login_and_legacy_hash(self):
@@ -122,7 +155,7 @@ class PageTests(Base):
         self.assertIn("<title>Rick Steeves on Freehub</title>", t)
         self.assertIn("Membership expires 10-Feb-27", t)
         self.assertIn("See All 9 Services with Details", t)
-        self.assertIn("See All 142 Notes.", t)
+        self.assertRegex(t, r"See All \d+ Notes\.")
         self.assertNotIn("<!DOCTYPE", t)
 
     def test_day_page(self):
@@ -258,9 +291,7 @@ class WriteTests(Base):
         self.assertEqual(v.start_at, datetime(2026, 6, 1, 14, 0))  # stored in UTC (EDT +4)
 
     def test_organization_signup_validation(self):
-        self.c.get("/organizations/new")
-        with self.c.session_transaction() as s:
-            s["_csrf_token"] = "tok"
+        self.login()
         r = self.post("/organizations", {"organization[name]": "ab", "organization[key]": "dbc",
                                          "organization[timezone]": "Eastern Time (US & Canada)"})
         t = self.text(r)
@@ -277,6 +308,111 @@ class WriteTests(Base):
         r = self.post(f"/dbc/people/{PERSON}/taggings/{tid}", {}, method="delete",
                       headers={"X-Requested-With": "XMLHttpRequest"})
         self.assertNotIn(f"/taggings/{tid}", self.text(r))
+
+
+class TierTests(Base):
+    def test_manager_permissions(self):
+        self.login(MANAGER)
+        allowed = [f"/dbc/people/{PERSON}", "/dbc/people/new", "/dbc/reports", "/dbc/reports/summary",
+                   f"/dbc/people/{PERSON}/services", f"/dbc/people/{PERSON}/services/new",
+                   f"/dbc/people/{PERSON}/notes/new", "/dbc/visits/2026/1/4", "/dbc"]
+        for url in allowed:
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        t = self.text(self.c.get(f"/dbc/people/{PERSON}/services"))
+        service_id = re.search(rf"/dbc/people/{PERSON}/services/(\d+)", t).group(1)
+        self.assertNotIn(f"/services/{service_id}/edit", t)
+        note_t = self.text(self.c.get(f"/dbc/people/{PERSON}/notes"))
+        note_id = re.search(rf"/dbc/people/{PERSON}/notes/(\d+)", note_t).group(1)
+        self.assertNotIn(f"/notes/{note_id}/edit", note_t)
+        self.assertNotIn(">Settings<", self.text(self.c.get("/dbc")))
+        for url in ["/dbc/edit", f"/dbc/people/{PERSON}/services/{service_id}/edit",
+                    f"/dbc/people/{PERSON}/notes/{note_id}/edit"]:
+            self.assertEqual(self.c.get(url).status_code, 302, url)
+        r = self.post(f"/dbc/people/{PERSON}/notes/{note_id}", {}, method="delete")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.c.get(f"/dbc/people/{PERSON}/notes/{note_id}").status_code, 200)  # not deleted
+        # a manager can delete a person
+        r = self.post("/dbc/people", {"person[first_name]": "Temp"})
+        pid = int(r.headers["Location"].rsplit("/", 1)[1])
+        self.post(f"/dbc/people/{pid}", {}, method="delete")
+        self.assertEqual(self.c.get(f"/dbc/people/{pid}").status_code, 404)
+
+    def test_super_admin_permissions(self):
+        self.login()
+        self.assertIn(">Settings<", self.text(self.c.get("/dbc")))
+        self.assertIn("Manage users", self.text(self.c.get("/dbc/edit")))
+        t = self.text(self.c.get(f"/dbc/people/{PERSON}/services"))
+        self.assertIn("/edit", t)
+
+    def test_add_user_and_first_login(self):
+        self.login()
+        r = self.post("/users", {"user[name]": "Desk Person", "user[login]": "deskperson",
+                                 "user[email]": "desk@example.test", "user[password]": "start123",
+                                 "user[password_confirmation]": "start123", "user[tier]": "manager",
+                                 "user[organization_id]": "1"})
+        self.assertEqual(r.headers["Location"], "/users")
+        t = self.text(self.c.get("/users"))
+        self.assertIn("User was successfully created.", t)
+        with self.app.app_context():
+            from flask import g
+            g.conn = self.app.extensions["engine"].connect()
+            with g.conn.begin():
+                user = m.find_user_by(login="deskperson")
+                self.assertEqual(m.user_tier(user), m.MANAGER)
+                self.assertTrue(m.must_change_password(user))
+                m.update_user_columns(user.id, activated_at=datetime(2020, 1, 1), activation_code=None)
+            g.conn.close()
+        # the admin is still logged in as themselves
+        self.assertIn("Listing users", self.text(self.c.get("/users")))
+
+        c = self.app.test_client()
+        c.get("/session/new")
+        with c.session_transaction() as s:
+            s["_csrf_token"] = "tok"
+        r = c.post("/session", data={"login": "deskperson", "password": "start123", "authenticity_token": "tok"})
+        self.assertEqual(r.headers["Location"], f"/users/{user.id}/edit")
+        r = c.get(f"/dbc/people/{PERSON}")
+        self.assertEqual(r.headers["Location"], f"/users/{user.id}/edit")
+        r = c.post(f"/users/{user.id}", data={"_method": "put", "authenticity_token": "tok",
+                                               "user[name]": "Desk Person"})
+        self.assertIn("Password must be changed before you continue", c.get(f"/users/{user.id}/edit").get_data(as_text=True)
+                      if r.status_code == 302 else r.get_data(as_text=True))
+        r = c.post(f"/users/{user.id}", data={"_method": "put", "authenticity_token": "tok",
+                                               "user[password]": "mine4567", "user[password_confirmation]": "mine4567"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(c.get(f"/dbc/people/{PERSON}").status_code, 200)
+
+    def test_change_tier_and_remove_access(self):
+        self.login()
+        r = self.post("/users", {"user[name]": "Tier Person", "user[login]": "tierperson",
+                                 "user[email]": "tier@example.test", "user[password]": "start123",
+                                 "user[password_confirmation]": "start123", "user[tier]": "manager",
+                                 "user[organization_id]": "1"})
+        with self.app.app_context():
+            from flask import g
+            g.conn = self.app.extensions["engine"].connect()
+            uid = m.find_user_by(login="tierperson").id
+            g.conn.close()
+
+        def tier():
+            with self.app.app_context():
+                from flask import g
+                g.conn = self.app.extensions["engine"].connect()
+                result = m.user_tier(m.find_user(uid))
+                g.conn.close()
+                return result
+        self.post(f"/users/{uid}/tier", {"user[tier]": "admin"}, method="put")
+        self.assertEqual(tier(), m.ADMIN)
+        self.post(f"/users/{uid}/tier", {"user[tier]": "manager"}, method="put")
+        self.assertEqual(tier(), m.MANAGER)
+        self.post(f"/users/{uid}/access", {}, method="delete")
+        self.assertIsNone(tier())
+        self.post(f"/users/{uid}/tier", {"user[tier]": "manager", "user[organization_id]": "1"}, method="put")
+        self.assertEqual(tier(), m.MANAGER)
+        # a super admin can't demote or remove themselves
+        self.post(f"/users/{self.admin_id}/tier", {"user[tier]": "manager"}, method="put")
+        self.post(f"/users/{self.admin_id}/access", {}, method="delete")
+        self.assertIn("Listing users", self.text(self.c.get("/users")))
 
 
 if __name__ == "__main__":

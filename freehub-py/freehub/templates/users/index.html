@@ -8,14 +8,43 @@
     <th>Login</th>
     <th>Activated at</th>
     <th>Created at</th>
+    <th>Organization</th>
+    <th>Access</th>
   </tr>
-  {% for user in users %}
+  {% for row in rows %}
+  {% set user = row.user %}
   <tr class="{{ cycle('odd', 'even') }}">
     <td>{{ user.name }}</td>
     <td>{{ user.email }}</td>
     <td>{{ user.login }}</td>
     <td>{{ 'Not yet activated' if user.activated_at is none else datetime_short(user.activated_at) }}</td>
     <td>{{ datetime_short(user.created_at) or '' }}</td>
+    <td>{{ row.org.name if row.org else '' }}</td>
+    <td>
+      {% if user.id == g.current_user.id %}
+      Super admin (you)
+      {% else %}
+      {{ form_tag(user_tier_path(user.id), method='put', style='display:inline') }}
+        <select name="user[tier]">
+          {% if row.tier is none %}<option value="" selected="selected">No access</option>{% endif %}
+          {% for label, value in tier_choices %}
+          <option value="{{ value }}"{% if value == row.tier %} selected="selected"{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {% if row.org is none and org_choices|length > 1 %}
+        <select name="user[organization_id]">
+          {% for label, value in org_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        {% elif row.org is none and org_choices %}
+        {{ hidden_field_tag('user[organization_id]', org_choices[0][1]) }}
+        {% endif %}
+        {{ submit_tag('Change') }}
+      </form>
+      {% if row.tier is not none %}
+      {{ link_to('Remove access', user_access_path(user.id), confirm='Remove all access for ' ~ user.login ~ '?', method='delete') }}
+      {% endif %}
+      {% endif %}
+    </td>
     <td>{{ link_to('Show', user_path(user.id)) }}</td>
     <td>{{ link_to('Edit', edit_user_path(user.id)) }}</td>
     <td>{{ link_to('Remove', user_path(user.id), confirm='Are you sure?', method='delete') }}</td>
