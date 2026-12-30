@@ -965,12 +965,6 @@ def remove_access(user_id):
     conn().execute(delete(ru).where(ru.c.user_id == user_id, ru.c.role_id.in_(role_ids)))
 
 
-def admin_count():
-    r, ru = t.roles, t.roles_users
-    return conn().execute(select(func.count(func.distinct(ru.c.user_id))).select_from(ru.join(r, ru.c.role_id == r.c.id))
-                          .where(r.c.name == ADMIN, r.c.authorizable_id.is_(None))).scalar()
-
-
 def must_change_password(user):
     return _has_global_role(user, MUST_CHANGE_PASSWORD)
 

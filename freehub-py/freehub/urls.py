@@ -17,10 +17,6 @@ def organizations_path():
     return "/organizations"
 
 
-def new_organization_path():
-    return "/organizations/new"
-
-
 def organization_path(org):
     return f"/{_key(org)}"
 

@@ -38,7 +38,7 @@ def register_views(app):
     app.jinja_env.globals.update(HELPERS)
     app.jinja_env.globals.update(u.URLS)
     app.jinja_env.globals.update(
-        m=m, g=g, logged_in=auth.logged_in, is_member=auth.is_member, is_admin=auth.is_admin,
+        m=m, g=g, logged_in=auth.logged_in, is_admin=auth.is_admin,
         zone_name=zone_name, today=today, server_today=server_today, utcnow=utcnow,
         user_home_path=user_home_path, notable_link=notable_link, user_link=user_link,
         userstamp_labeled_values=userstamp_labeled_values, ruby_str=ruby_str,

@@ -1,7 +1,7 @@
 """View helpers producing the same markup as the Rails 2.3 helpers they replace."""
 import os
 import re
-from datetime import date, datetime
+from datetime import datetime
 from urllib.parse import quote_plus
 
 from flask import current_app, g, request, session
@@ -9,7 +9,7 @@ from markupsafe import Markup, escape
 
 from .textutil import ruby_str
 from .timeutil import (
-    all_zone_names, calendar_value, server_today, today, us_zone_names, zone_label,
+    all_zone_names, calendar_value, today, us_zone_names, zone_label,
 )
 
 

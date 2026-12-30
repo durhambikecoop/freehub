@@ -116,13 +116,6 @@ def is_admin(user=None):
     return m.user_is_admin(user if user is not None else g.get("current_user"))
 
 
-def is_member(org=None):
-    """Manager or super admin access to the organization."""
-    user = g.get("current_user")
-    org = org if org is not None else g.get("organization")
-    return bool(user) and (m.user_is_admin(user) or m.user_member_of(user, org))
-
-
 def store_location():
     session["return_to"] = request.full_path.rstrip("?")
 
