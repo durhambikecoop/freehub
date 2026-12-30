@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  :
+  {{ link_to('Services', services_path(organization, person.id)) }}
+  : New
+</h1>
+{{ form_for('service', service, services_path(organization, person.id)) }}
+  {{ error_messages_for('service', errors) }}
+  {% include "services/_form.html" %}
+</form>
+{% endblock %}

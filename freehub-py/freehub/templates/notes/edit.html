@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>{{ link_to(person.full_name, person_path(organization, person.id)) }} : {{ link_to('Notes', notes_path(organization, person.id)) }} : Edit</h1>
+{{ error_messages_for('note', errors) }}
+{{ form_for('note', note, note_path(organization, person.id, note.id)) }}
+  <ul>
+    {% call labeled_input('Regarding') %}{{ notable_link(note) or '' }}{% endcall %}
+    {% call labeled_input('Text', for_='text') %}{{ text_area('note', 'text', note, errors, rows=6) }}{% endcall %}
+    <li>
+      {{ submit('note', 'Create') }}
+    </li>
+  </ul>
+</form>
+{% endblock %}

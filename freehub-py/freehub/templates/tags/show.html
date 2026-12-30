@@ -1,0 +1,73 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import membership_items with context %}
+{% block head %}
+{{ stylesheet_link_tag('tags') }}
+{{ javascript_include_tag('tags.jquery.js') }}
+<script type="text/javascript">
+  //<![CDATA[
+    (function($)
+    {
+      $(function()
+      {
+        $('.tags_control').tags_control();
+      });
+    })(jQuery);
+  //]]>
+</script>
+{% endblock %}
+{% block content %}
+<div class="column" style="width: 650px; margin-right: 40px;">
+  <h1>Tag : {{ tag.name }}</h1>
+  <div class="section">
+    <div class="list_status">{{ people|length }} of {{ people.size }} people shown.</div>
+    <table width="100%">
+      {% for p in people %}
+      <tr>
+        <td>
+          <ul>
+            <li class="person_name">
+              {{ link_to(p.full_name, person_path(organization, p.id)) }}
+            </li>
+            <li>{{ p.email or '' }}</li>
+            <li class="last_visit">
+              {% if info[p.id].last_visit %}
+              Last visit {{ date_long(info[p.id].last_visit.arrived_at) }}
+              {% else %}
+              No visits
+              {% endif %}
+            </li>
+          </ul>
+        </td>
+        <td style="text-align: right;">
+          <ul>
+            <li class="person_type">
+              {{ info[p.id].type }}
+            </li>
+            {{ membership_items(info[p.id].membership, p, organization, renew_links=False) }}
+            <li>&nbsp;</li>
+            <li>{% set tag_person = p %}{% include "taggings/_index.html" %}</li>
+          </ul>
+        </td>
+      </tr>
+      {% endfor %}
+      <tr class="list_controls">
+        <td colspan="2">
+          {% if people.has_next or people.has_previous %}
+          <div class="paginating_links">
+            More: {{ paginating_links(people, tag_path(organization, tag.id)) }}
+          </div>
+          {% endif %}
+        </td>
+      </tr>
+    </table>
+  </div>
+</div>
+<div class="column" style="width: 200px;">
+  <h2>All Tags</h2>
+  <ul>
+    {% for t in all_tags %}
+    <li>{{ link_to(t.name, tag_path(organization, t.id)) }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

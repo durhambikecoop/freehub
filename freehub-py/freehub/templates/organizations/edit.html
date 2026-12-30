@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>{{ link_to(organization.name, organization_path(organization)) }} : Edit</h1>
+<div class="column left">
+  {% set org_errors = errors %}
+  {{ error_messages_for('organization', errors) }}
+  {{ form_for('organization', org, organization_path(organization)) }}
+    <ul>
+      {% include "organizations/_form.html" %}
+      <li>
+        {{ submit('organization', 'Update') }}
+      </li>
+    </ul>
+  </form>
+</div>
+{% endblock %}

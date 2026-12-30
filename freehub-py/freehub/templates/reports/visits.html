@@ -1,0 +1,84 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>
+  {{ link_to('Reports', reports_path(organization)) }}
+  : Visits
+</h1>
+<div class="column">
+  {{ form_tag(report_path(organization, 'visits'), method='get') }}
+    <ul>
+      {% call labeled_input('Date Range', for_='date_from') %}
+      <span>
+        {{ calendar_date_select_tag("report[after]", report.get('after')) }}
+        <label for="report[after]">Date From</label>
+      </span>
+      <span>
+        {{ calendar_date_select_tag("report[before]", report.get('before')) }}
+        <label for="report[before]">Date To</label>
+      </span>
+      <p class="instruct">Leave one or both blank to search without date constraints.</p>
+      {% endcall %}
+      <li>
+        {{ submit_tag("Update") }}
+      </li>
+    </ul>
+  </form>
+</div>
+<div class="section">
+  {% if visits.empty %}
+  <div class="list_status">No visits for date range.</div>
+  {% else %}
+  <div class="list_status">{{ visits|length }} of {{ visits.size }} visits shown.</div>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Volunteer</th>
+      <th>Arrived</th>
+      <th>In</th>
+      <th>Out</th>
+      <th>Note</th>
+    </tr>
+    {% for v in visits %}
+    {% set vp = people.get(v.person_id) %}
+    <tr class="{{ cycle('odd', 'even') }}">
+      <td style="width:150px;">
+        {% if vp %}{{ link_to(vp.full_name, person_path(organization, vp.id)) }}{% endif %}
+      </td>
+      <td>
+        {{ 'Staff' if vp and vp.staff else 'Patron' }}
+      </td>
+      <td>
+        {{ 'Yes' if v.volunteer else 'No' }}
+      </td>
+      <td>
+        {{ datetime_long(v.arrived_at) or '' }}
+      </td>
+      <td>
+        {{ time_short(v.start_at) or '' }}
+      </td>
+      <td>
+        {{ time_short(v.end_at) or '' }}
+      </td>
+      <td class="note" style="width:300px;">
+        {{ note_text(notes.get(v.id)) or '' }}
+      </td>
+    </tr>
+    {% endfor %}
+    <tr class="list_controls">
+      <td colspan="7">
+        {% if visits.has_next or visits.has_previous %}
+        <div class="paginating_links">
+          More: {{ paginating_links(visits, report_path(organization, 'visits'), {'report': params}) }}
+        </div>
+        {% endif %}
+        <div class="export">
+          {{ link_to('Export all', report_path(organization, 'visits', report=params, format='csv')) }}
+        </div>
+      </td>
+    </tr>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

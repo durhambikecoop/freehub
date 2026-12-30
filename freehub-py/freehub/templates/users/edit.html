@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>Editing user</h1>
+{{ error_messages_for('user', errors) }}
+{{ form_for('user', user, user_path(user.id)) }}
+  <ul>
+    {% include "users/_form.html" %}
+    <li>{{ submit('user', 'Update') }}</li>
+  </ul>
+</form>
+{% endblock %}

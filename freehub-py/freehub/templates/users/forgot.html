@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>User: Send password reset</h1>
+<div class="column left">
+  {{ form_for('user', {'id': None}, forgot_path()) }}
+    <ul>
+      {% call labeled_input('Email', for_='user_email') %}
+      {{ text_field('user', 'email', user) }}
+      <p class="instruct">Enter the email address you signed up with. You will get an email with a link to reset your password.</p>
+      {% endcall %}
+      <li>
+        {{ submit_tag('Submit') }}
+      </li>
+    </ul>
+  </form>
+</div>
+{% endblock %}

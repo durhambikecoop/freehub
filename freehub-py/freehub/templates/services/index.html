@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  : Services
+</h1>
+{{ link_to('New service', new_service_path(organization, person.id)) }}
+<table>
+  <tr>
+    <th>Service type</th>
+    <th>Start date</th>
+    <th>End date</th>
+    <th>Paid</th>
+    <th>Volunteered</th>
+    <th>Note</th>
+  </tr>
+  {% for service in services %}
+  <tr class="{{ cycle('odd', 'even') }}">
+    <td>{{ m.service_type_name(service.service_type_id) }}</td>
+    <td>{{ date_db(service.start_date) or '' }}</td>
+    <td>{{ date_db(service.end_date) or '' }}</td>
+    <td>{{ ruby_str(service.paid) }}</td>
+    <td>{{ ruby_str(service.volunteered) }}</td>
+    <td class="note">{{ note_text(notes.get(service.id)) or '' }}</td>
+    <td>{{ link_to('Show', service_path(organization, person.id, service.id)) }}</td>
+    <td>{{ link_to('Edit', edit_service_path(organization, person.id, service.id)) }}</td>
+    <td>{{ link_to('Remove', service_path(organization, person.id, service.id), confirm='Are you sure?', method='delete') }}</td>
+  </tr>
+  {% endfor %}
+  {% if services.has_next or services.has_previous %}
+  <tr class="list_controls">
+    <td colspan="9">
+      <div class="paginating_links">More: {{ paginating_links(services, services_path(organization, person.id)) }}</div>
+    </td>
+  </tr>
+  {% endif %}
+</table>
+{% endblock %}

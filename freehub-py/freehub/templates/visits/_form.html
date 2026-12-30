@@ -1,0 +1,11 @@
+{% from "_macros.html" import labeled_input with context %}
+<ul>
+  {% call labeled_input('Arrived At', for_='visit_arrived_at') %}{{ calendar_date_select_tag("visit[arrived_at]", visit.arrived_at, time=True, years_ahead=0) }}{% endcall %}
+  {% call labeled_input('Signed In At', for_='visit_start_at') %}{{ calendar_date_select_tag("visit[start_at]", visit.start_at, time=True, years_ahead=0) }}{% endcall %}
+  {% call labeled_input('Signed Out At', for_='visit_end_at') %}{{ calendar_date_select_tag("visit[end_at]", visit.end_at, time=True, years_ahead=0) }}{% endcall %}
+  {% call labeled_input('Volunteer', for_='visit_volunteer') %}{{ check_box('visit', 'volunteer', visit, errors) }}{% endcall %}
+  {% call labeled_input('Note', for_='visit_note') %}{{ text_area('note', 'text', note, none, rows=6) }}{% endcall %}
+  <li>
+    {{ submit('visit', 'Create' if not visit.id else 'Update') }}
+  </li>
+</ul>

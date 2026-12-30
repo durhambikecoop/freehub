@@ -1,0 +1,106 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>
+  {{ link_to('Reports', reports_path(organization)) }}
+  : People
+</h1>
+<div class="column">
+  {{ form_tag(report_path(organization, 'people'), method='get') }}
+    <ul>
+      {% call labeled_input('Matching name', for_='report[matching_name]') %}
+      <div>{{ text_field_tag('report[matching_name]', report.get('matching_name')) }}</div>
+      <p class="instruct">Match 3 or more letters in a person's first and last name.</p>
+      {% endcall %}
+      {% call labeled_input('Type', for_='report[is_staff]') %}
+      <span class="option">
+        {{ radio_button_tag('report[is_staff]', 'all', report.get('is_staff') is none) }}
+        <label for="report[is_staff]">All</label>
+      </span>
+      <span class="option">
+        {{ radio_button_tag('report[is_staff]', 1, report.get('is_staff') == '1') }}
+        <label for="report[is_staff]">Staff</label>
+      </span>
+      <span class="option">
+        {{ radio_button_tag('report[is_staff]', 0, report.get('is_staff') == '0') }}
+        <label for="report[is_staff]">Patrons</label>
+      </span>
+      <p class="instruct">Select All, Staff, or Patrons</p>
+      {% endcall %}
+      {% call labeled_input('Date Range', for_='date_from') %}
+      <span>
+        {{ calendar_date_select_tag("report[after]", report.get('after')) }}
+        <label for="report[after]">Created After</label>
+      </span>
+      <span>
+        {{ calendar_date_select_tag("report[before]", report.get('before')) }}
+        <label for="report[before]">Created Before</label>
+      </span>
+      <p class="instruct">Leave one or both blank to search without date constraints.</p>
+      {% endcall %}
+      <li>
+        {{ submit_tag("Update") }}
+      </li>
+    </ul>
+  </form>
+</div>
+<div class="section">
+  {% if people.empty %}
+  <div class="list_status">No people for date range.</div>
+  {% else %}
+  <div class="list_status">{{ people|length }} of {{ people.size }} people shown.</div>
+  <table>
+    <tr>
+    </tr>
+    <th>Name</th>
+    <th>Staff</th>
+    <th>Email</th>
+    <th>Phone</th>
+    <th>City</th>
+    <th>State</th>
+    <th>Postal code</th>
+    <th>Created</th>
+    {% for p in people %}
+    <tr class="{{ cycle('odd', 'even') }}">
+      <td style="width:200px;">
+        {{ link_to(p.full_name, person_path(organization, p.id)) }}
+      </td>
+      <td>
+        {{ ruby_str(p.staff) }}
+      </td>
+      <td style="width:200px;">
+        {{ p.email or '' }}
+      </td>
+      <td>
+        {{ p.phone or '' }}
+      </td>
+      <td>
+        {{ p.city or '' }}
+      </td>
+      <td>
+        {{ p.state or '' }}
+      </td>
+      <td>
+        {{ p.postal_code or '' }}
+      </td>
+      <td>
+        {{ datetime_short(p.created_at) or '' }}
+      </td>
+    </tr>
+    {% endfor %}
+    <tr class="list_controls">
+      <td colspan="8">
+        {% if people.has_next or people.has_previous %}
+        <div class="paginating_links">
+          More: {{ paginating_links(people, report_path(organization, 'people'), {'report': params}) }}
+        </div>
+        {% endif %}
+        <div class="export">
+          {{ link_to('Export all', report_path(organization, 'people', report=params, format='csv')) }}
+        </div>
+      </td>
+    </tr>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

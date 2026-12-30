@@ -1,0 +1,42 @@
+<div class="tags_control">
+  <div class="view">
+    <ul class="tags">
+      <li>{{ image_tag('tag_yellow.png') }}</li>
+      {% for tag in m.person_tags(tag_person.id) %}
+      <li class="tag">
+        {{ link_to(tag.name, tag_path(organization, tag.id)) }}
+      </li>
+      {% endfor %}
+      <li>
+        <a class="show_edit" href="#">Edit tags</a>
+      </li>
+    </ul>
+  </div>
+  <div class="edit">
+    <ul class="tags">
+      <li>{{ image_tag('spinner.gif', class='spinner') }}</li>
+      {% for tagging in m.person_taggings(tag_person.id) %}
+      <li class="tag">
+        {{ tagging.tag_name }}
+        {{ link_to('x', tagging_path(organization, tag_person.id, tagging.id), class='delete') }}
+      </li>
+      {% endfor %}
+      <li class="form">
+        {{ form_tag(taggings_path(organization, tag_person.id)) }}
+          <select>
+            <option value="">Choose tag</option>
+            {% set mine = m.person_tags(tag_person.id) | map(attribute='id') | list %}
+            {% for tag in m.organization_tags(organization) if tag.id not in mine %}
+            <option value="{{ tag.name }}">{{ tag.name }}</option>
+            {% endfor %}
+            <option value="">------</option>
+            <option value="">New tag</option>
+          </select>
+        </form>
+      </li>
+      <li>
+        <a class="show_view" href="#">Done</a>
+      </li>
+    </ul>
+  </div>
+</div>

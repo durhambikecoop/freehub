@@ -1,0 +1,16 @@
+{% from "_macros.html" import labeled_input with context %}
+{% call labeled_input('Organization Name', for_='name') %}
+<div>{{ text_field('organization', 'name', org, org_errors) }}</div>
+<p class="instruct">For example 'San Francisco Bike Kitchen'</p>
+{% endcall %}
+{% call labeled_input('Key', for_='key') %}
+<div>{{ text_field('organization', 'key', org, org_errors) }}</div>
+<p class="instruct">For example 'sfbk', used for URL http://freehub.bikekitchen.org/sfbk</p>
+{% endcall %}
+{% call labeled_input('Location', for_='location') %}
+<div>{{ text_field('organization', 'location', org, org_errors) }}</div>
+<p class="instruct">For example 'San Francisco, CA'</p>
+{% endcall %}
+{% call labeled_input('Timezone', for_='timezone') %}
+{{ time_zone_select('organization', 'timezone', org, org_errors) }}
+{% endcall %}

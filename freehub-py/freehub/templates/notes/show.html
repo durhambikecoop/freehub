@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>{{ link_to(person.full_name, person_path(organization, person.id)) }} : {{ link_to('Notes', notes_path(organization, person.id)) }} : Detail</h1>
+<ul class="note">
+  {{ labeled_value('Notable', note.notable_type ~ " (" ~ note.notable_id ~ ")") }}
+  {{ labeled_value('Text', note_text(note)) }}
+</ul>
+{{ link_to('Edit', edit_note_path(organization, person.id, note.id)) }}
+{% endblock %}

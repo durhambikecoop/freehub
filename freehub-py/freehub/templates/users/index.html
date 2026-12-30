@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>Listing users</h1>
+<table>
+  <tr>
+    <th>Name</th>
+    <th>Email</th>
+    <th>Login</th>
+    <th>Activated at</th>
+    <th>Created at</th>
+  </tr>
+  {% for user in users %}
+  <tr class="{{ cycle('odd', 'even') }}">
+    <td>{{ user.name }}</td>
+    <td>{{ user.email }}</td>
+    <td>{{ user.login }}</td>
+    <td>{{ 'Not yet activated' if user.activated_at is none else datetime_short(user.activated_at) }}</td>
+    <td>{{ datetime_short(user.created_at) or '' }}</td>
+    <td>{{ link_to('Show', user_path(user.id)) }}</td>
+    <td>{{ link_to('Edit', edit_user_path(user.id)) }}</td>
+    <td>{{ link_to('Remove', user_path(user.id), confirm='Are you sure?', method='delete') }}</td>
+  </tr>
+  {% endfor %}
+</table>
+<br />
+{{ link_to('New user', new_user_path()) }}
+{% endblock %}

@@ -1,0 +1,92 @@
+{#- No DOCTYPE, like the original: the legacy CSS was written for quirks-mode rendering. -#}
+{% if not title %}
+  {% if person and person.id %}{% set title = person.full_name %}
+  {% elif organization and organization.id %}{% set title = organization.name %}
+  {% else %}{% set title = default_title() %}{% endif %}
+{% endif %}
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <title>{{ title }} on Freehub</title>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.4.2/jquery.min.js" type="text/javascript"></script>
+    {{ javascript_include_all() }}
+    {{ stylesheet_link_tag('reset-min') }}
+    {{ calendar_date_select_includes('silver') }}
+    {{ stylesheet_link_tag('application') }}
+    {{ stylesheet_link_tag('form') }}
+    {{ csrf_meta_tag() }}
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    <div id="application">
+      <div id="header">
+        <div id="user_status">
+          {% if logged_in() %}
+          <span class="greeting">
+            Hello
+            <b>{{ link_to(g.current_user.login, edit_user_path(g.current_user.id)) }}</b>
+          </span>
+          <span class="log_out">
+            {{ link_to('Log Out', session_path(), method='delete') }}
+          </span>
+          {% else %}
+          <span class="log_in">
+            {{ link_to('Log In', new_session_path()) }}
+          </span>
+          {% endif %}
+        </div>
+        {% if g.flash.notice %}
+        <span id="notice">{{ g.flash.notice }}</span>
+        {% endif %}
+      </div>
+      <div id="application_nav">
+        <ul class="tabs">
+          {% if organization and organization.id %}
+          {{ tab_item('Home', organization_path(organization)) }}
+          {{ tab_item('Visits', today_visits_path(organization)) }}
+          {{ tab_item('Reports', report_path(organization, 'index')) }}
+          {% if is_manager(organization) %}
+          {{ tab_item('Settings', edit_organization_path(organization)) }}
+          {% endif %}
+          {% else %}
+          {{ tab_item('Home', root_path()) }}
+          {% if logged_in() %}{% set home_org = m.user_organization(g.current_user) %}{% if home_org %}
+          {{ tab_item(home_org.name, organization_path(home_org)) }}
+          {% endif %}{% endif %}
+          {% endif %}
+        </ul>
+      </div>
+      <div id="application_header">
+        {% if organization and organization.id %}
+        <h2>{{ link_to(organization.name, organization_path(organization)) }}</h2>
+        {% else %}
+        <h2>Welcome to {{ link_to('Freehub', root_path()) }}</h2>
+        {% endif %}
+      </div>
+      <div class="content" id="application_body">
+        {% block content %}{% endblock %}
+        <div style="clear:both;"></div>
+      </div>
+      <div id="application_footer">
+        Times shown are {{ zone_name() }} timezone.
+      </div>
+    </div>
+    <div id="footer">
+      <div class="body">
+        <div id="logo">
+          {{ link_to('Freehub', root_path()) }}
+        </div>
+        <ul>
+          <li>Get {{ link_to("help or send feedback", "http://wiki.github.com/asalant/freehub/freehub-support") }}</li>
+          <li>Check the {{ link_to('project documentation', 'http://wiki.github.com/asalant/freehub/') }}</li>
+        </ul>
+        <ul>
+          <li>Thanks to {{ link_to('EngineYard', 'http://www.engineyard.com') }} for hosting</li>
+        </ul>
+        <div class="credit">
+          {{ image_tag("ey-logo.gif") }}
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

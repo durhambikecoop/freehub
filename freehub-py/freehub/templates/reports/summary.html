@@ -1,0 +1,103 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>
+  {{ link_to('Reports', reports_path(organization)) }}
+  : Summary
+</h1>
+<div class="column">
+  {{ form_tag(report_path(organization, 'summary'), method='get') }}
+    <ul>
+      {% call labeled_input('Date Range', for_='criteria[from]') %}
+      <span>
+        {{ calendar_date_select_tag("criteria[from]", criteria.get('from')) }}
+        <label for="criteria[from]">Date From</label>
+      </span>
+      <span>
+        {{ calendar_date_select_tag("criteria[to]", criteria.get('to')) }}
+        <label for="criteria[to]">Date To</label>
+      </span>
+      <p class="instruct">Leave one or both blank to search without date constraints.</p>
+      {% endcall %}
+      <li>
+        {{ submit_tag("Update") }}
+      </li>
+    </ul>
+  </form>
+</div>
+{% if not report.days %}
+<div class="list_status">No visits for date range.</div>
+{% else %}
+<div class="section">
+  <h2>Visits by Week</h2>
+  {{ chart }}
+  <table>
+    <tr>
+      <th>Starting</th>
+      <th>Staff</th>
+      <th>Volunteers</th>
+      <th>Members</th>
+      <th>Patrons</th>
+      <th>Total</th>
+    </tr>
+    {% for week in report.weeks %}
+    <tr class="{{ cycle('odd', 'even') }}">
+      <td>
+        {{ date_short(week.start) }}
+      </td>
+      <td>
+        {{ week.total_day.staff }}
+      </td>
+      <td>
+        {{ week.total_day.volunteer }}
+      </td>
+      <td>
+        {{ week.total_day.member }}
+      </td>
+      <td>
+        {{ week.total_day.patron }}
+      </td>
+      <td>
+        {{ week.total_day.total }}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="section">
+  <h2>Visits by Day</h2>
+  <table>
+    <tr>
+      <th>Day</th>
+      <th>Staff</th>
+      <th>Volunteers</th>
+      <th>Members</th>
+      <th>Patrons</th>
+      <th>Total</th>
+    </tr>
+    {% for day in report.days if day.total > 0 %}
+    <tr class="{{ cycle('odd', 'even') }}">
+      <td>
+        {{ link_to(date_long(day.date), day_visits_path(organization, day.date)) }}
+      </td>
+      <td>
+        {{ day.staff }}
+      </td>
+      <td>
+        {{ day.volunteer }}
+      </td>
+      <td>
+        {{ day.member }}
+      </td>
+      <td>
+        {{ day.patron }}
+      </td>
+      <td>
+        {{ day.total }}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

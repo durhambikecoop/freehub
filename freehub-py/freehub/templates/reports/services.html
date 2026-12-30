@@ -1,0 +1,90 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>
+  {{ link_to('Reports', reports_path(organization)) }}
+  : Services
+</h1>
+<div class="column">
+  {{ form_tag(report_path(organization, 'services'), method='get') }}
+    <ul>
+      {% call labeled_input('Service Type', for_='service_type') %}
+      {% for st in service_types %}
+      {{ check_box_tag('report[for_service_types][]', st.id, st.id in (report.get('for_service_types') or [])) }}
+      <label class="inline">{{ st.name }}</label>
+      {% endfor %}
+      {% endcall %}
+      {% call labeled_input('Date Range', for_='date_from') %}
+      <span>
+        {{ calendar_date_select_tag("report[end_after]", report.get('end_after')) }}
+        <label for="report[end_after]">Ending After</label>
+      </span>
+      <span>
+        {{ calendar_date_select_tag("report[end_before]", report.get('end_before')) }}
+        <label for="report[end_before]">Ending Before</label>
+      </span>
+      <p class="instruct">Leave one or both blank to search without date constraints.</p>
+      {% endcall %}
+      <li>
+        {{ submit_tag("Update") }}
+      </li>
+    </ul>
+  </form>
+</div>
+<div class="section">
+  {% if services.empty %}
+  <div class="list_status">No services for date range.</div>
+  {% else %}
+  <div class="list_status">{{ services|length }} of {{ services.size }} services shown.</div>
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Service type</th>
+      <th>Start date</th>
+      <th>End date</th>
+      <th>Paid</th>
+      <th>Volunteered</th>
+      <th>Note</th>
+    </tr>
+    {% for s in services %}
+    {% set sp = people.get(s.person_id) %}
+    <tr class="{{ cycle('odd', 'even') }}">
+      <td style="width:200px;">
+        {% if sp %}{{ link_to(sp.full_name, person_path(organization, sp.id)) }}{% endif %}
+      </td>
+      <td style="width:100px;">
+        {{ m.service_type_name(s.service_type_id) }}
+      </td>
+      <td>
+        {{ date_short(s.start_date) or '' }}
+      </td>
+      <td>
+        {{ date_short(s.end_date) or '' }}
+      </td>
+      <td>
+        {{ ruby_str(s.paid) }}
+      </td>
+      <td>
+        {{ ruby_str(s.volunteered) }}
+      </td>
+      <td class="note" style="width:360px;">
+        {{ note_text(notes.get(s.id)) or '' }}
+      </td>
+    </tr>
+    {% endfor %}
+    <tr class="list_controls">
+      <td colspan="7">
+        {% if services.has_next or services.has_previous %}
+        <div class="paginating_links">
+          More: {{ paginating_links(services, report_path(organization, 'services'), {'report': params}) }}
+        </div>
+        {% endif %}
+        <div class="export">
+          {{ link_to('Export all', report_path(organization, 'services', report=params, format='csv')) }}
+        </div>
+      </td>
+    </tr>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

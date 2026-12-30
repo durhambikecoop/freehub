@@ -1,0 +1,16 @@
+{% from "_macros.html" import labeled_input with context %}
+<ul>
+  {% call labeled_input('Service type', for_='service_type_id') %}{{ select('service', 'service_type_id', service_type_choices, service, errors) }}{% endcall %}
+  {% call labeled_input('Start date', for_='start_date') %}{{ calendar_date_select_tag("service[start_date]", service.start_date, years_back=5, years_ahead=1) }}{% endcall %}
+  {% call labeled_input('End date', for_='end_date') %}{{ calendar_date_select_tag("service[end_date]", service.end_date, years_back=4, years_ahead=2) }}{% endcall %}
+  <li>
+    {{ check_box('service', 'paid', service, errors, class_='checkbox') }}
+    <label class="choice" for="service_paid">Paid</label>
+    {{ check_box('service', 'volunteered', service, errors, class_='checkbox') }}
+    <label class="choice" for="service_volunteered">Volunteered</label>
+  </li>
+  {% call labeled_input('Note', for_='visit_note') %}{{ text_area('note', 'text', note, none, rows=6) }}{% endcall %}
+  <li>
+    {{ submit('service', 'Create' if not service.id else 'Update') }}
+  </li>
+</ul>

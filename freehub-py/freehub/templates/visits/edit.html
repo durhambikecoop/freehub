@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  :
+  {{ link_to('Visits', visits_path(organization, person.id)) }}
+  : Edit
+</h1>
+{{ form_for('visit', visit, visit_path(organization, person.id, visit.id)) }}
+  {{ error_messages_for('visit', errors) }}
+  {% if request.values.get('destination') %}
+  {{ hidden_field_tag('destination', request.values.get('destination')) }}
+  {% endif %}
+  {% include "visits/_form.html" %}
+  <script type="text/javascript">
+    //<![CDATA[
+      Event.observe(window, 'load', function() {
+        $('note_text').focus();
+      });
+    //]]>
+  </script>
+</form>
+{% endblock %}

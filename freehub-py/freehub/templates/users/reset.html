@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>User: Reset password for {{ user.email }}</h1>
+{{ error_messages_for('user', errors) }}
+{{ form_for('user', user, reset_path(reset_code), method='post') }}
+  {% call labeled_input('Password', for_='password') %}{{ password_field('user', 'password', user, errors) }}{% endcall %}
+  {% call labeled_input('Confirm Password', for_='password_confirmation') %}{{ password_field('user', 'password_confirmation', user, errors) }}{% endcall %}
+  <li>{{ submit_tag('Reset') }}</li>
+</form>
+{% endblock %}

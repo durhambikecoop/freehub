@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  : Notes
+</h1>
+{{ link_to('New note', new_note_path(organization, person.id)) }}
+<table>
+  <tr>
+    <th>Notable</th>
+    <th>Text</th>
+    <th>Created at</th>
+    <th>Created by</th>
+  </tr>
+  {% for note in notes %}
+  <tr class="{{ cycle('odd', 'even') }}">
+    <td>{{ notable_link(note) or '' }}</td>
+    <td class="note">{{ note_text(note) }}</td>
+    <td>{{ datetime_long(note.created_at) or '' }}</td>
+    <td>{{ user_link(note.created_by_id) or '' }}</td>
+    <td>{{ link_to('Show', note_path(organization, person.id, note.id)) }}</td>
+    <td>{{ link_to('Edit', edit_note_path(organization, person.id, note.id)) }}</td>
+    <td>{{ link_to('Remove', note_path(organization, person.id, note.id), confirm='Are you sure?', method='delete') }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

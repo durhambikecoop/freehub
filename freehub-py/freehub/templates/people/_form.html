@@ -1,0 +1,63 @@
+{% from "_macros.html" import labeled_input with context %}
+<div class="section">
+  <div class="column left">
+    <ul>
+      {% call labeled_input('Name', for_='person_first_name', required=True) %}
+      <span>
+        {{ text_field('person', 'first_name', record, errors, class_='text short') }}
+        <label for="person_first_name">First</label>
+      </span>
+      <span>
+        {{ text_field('person', 'last_name', record, errors, class_='text short') }}
+        <label for="person_last_name">Last</label>
+      </span>
+      {% endcall %}
+      {% call labeled_input('Email', for_='person_email') %}
+      <span>
+        {{ text_field('person', 'email', record, errors, class_='text short') }}
+      </span>
+      <span>
+        {{ check_box('person', 'email_opt_out', record, errors, class_='checkbox') }}
+        <label class="choice" for="person_email_opt_out">Don't send emails</label>
+      </span>
+      {% endcall %}
+      {% call labeled_input('Address') %}
+      <div>
+        {{ text_field('person', 'street1', record, errors, class_='text medium') }}
+        <label>Street Address</label>
+      </div>
+      <div>
+        {{ text_field('person', 'street2', record, errors, class_='text medium') }}
+        <label>Address Line 2</label>
+      </div>
+      <span>
+        {{ text_field('person', 'city', record, errors, class_='text short') }}
+        <label for="person_city">City</label>
+      </span>
+      <span>
+        {{ text_field('person', 'state', record, errors, class_='text short') }}
+        <label for="person_state">State / Province / Region</label>
+      </span>
+      <span>
+        {{ text_field('person', 'postal_code', record, errors, class_='text short') }}
+        <label for="person_postal_code">Postal / Zip Code</label>
+      </span>
+      <span>
+        {{ text_field('person', 'country', record, errors, class_='text short') }}
+        <label for="person_country">Country</label>
+      </span>
+      {% endcall %}
+    </ul>
+  </div>
+  <div class="column">
+    <ul>
+      {% call labeled_input('Phone Number', for_='person_phone') %}
+      {{ text_field('person', 'phone', record, errors, class_='text short') }}
+      {% endcall %}
+      {% call labeled_input('Year of Birth', for_='yob') %}
+      {{ text_field('person', 'yob', record, errors, class_='text short', value=record._yob_raw if record._yob_raw is not none else record.yob) }}
+      {% endcall %}
+      <li>{{ submit('person', 'Create' if not record.id else 'Update') }}</li>
+    </ul>
+  </div>
+</div>

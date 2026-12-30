@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block content %}
+{% if g.current_user.activated_at is none %}
+<div class="section">
+  <p class="warn">
+    Your account is pending activation. We've sent an activation email to {{ g.current_user.email }}.
+    Check that email account and your spam filter for the activation email.
+  </p>
+</div>
+{% endif %}
+{% include "visits/_person_search.html" %}
+{% endblock %}

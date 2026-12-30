@@ -1,0 +1,46 @@
+<div class="section" id="sign_in">
+  <h2>Add a person to the queue</h2>
+  <div class="form">
+    <label class="desc" style="float:left;">Name</label>
+    {{ image_tag('spinner.gif', id='search_status', style='display:none;') }}
+    <style type="text/css">
+        div.auto_complete {
+          width: 350px;
+          background: #fff;
+        }
+        div.auto_complete ul {
+          border:1px solid #888;
+          margin:0;
+          padding:0;
+          width:100%;
+          list-style-type:none;
+        }
+        div.auto_complete ul li {
+          margin:0;
+          padding:3px;
+        }
+        div.auto_complete ul li.selected {
+          background-color: #ffb;
+        }
+        div.auto_complete ul strong.highlight {
+          color: #800;
+          margin:0;
+          padding:0;
+        }
+    </style>
+    <input id="person_full_name" name="person[full_name]" onfocus="this.select()" size="30" type="text" /><div class="auto_complete" id="person_full_name_auto_complete"></div><script type="text/javascript">
+//<![CDATA[
+var person_full_name_auto_completer = new Ajax.Autocompleter('person_full_name', 'person_full_name_auto_complete', '{{ auto_complete_path(organization) }}', {afterUpdateElement:function(element, value) { window.location = $(value).readAttribute('url'); }, indicator:'search_status', method:'get', minChars:2})
+//]]>
+</script>
+  </div>
+  <p>
+    Start typing to find a person or
+    {{ link_to("add a new person", new_person_path(organization)) }}.
+  </p>
+  <script type="text/javascript">
+    //<![CDATA[
+      $('person_full_name').focus();
+    //]]>
+  </script>
+</div>

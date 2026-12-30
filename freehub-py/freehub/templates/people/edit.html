@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>{{ link_to(person.full_name, person_path(organization, person.id)) }} : Detail</h1>
+<p>
+  If this record is a mistake you can
+  {{ link_to("remove " ~ (person.first_name or ''), person_path(organization, person.id), confirm='Are you sure?', method='delete') }}
+  from the system.
+</p>
+{{ error_messages_for('person', errors) }}
+{{ form_for('person', record, person_path(organization, person.id)) }}
+  {% include "people/_form.html" %}
+</form>
+{% endblock %}

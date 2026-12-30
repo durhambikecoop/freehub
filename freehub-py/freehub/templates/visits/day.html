@@ -1,0 +1,80 @@
+{% extends "layout.html" %}
+{% block content %}
+{% if is_today %}
+{% include "visits/_person_search.html" %}
+{% endif %}
+<div class="section" id="visits">
+  {% if is_today %}
+  <h2>In the Shop Today!</h2>
+  {% else %}
+  <h2>In the Shop on {{ date_long(day) }}</h2>
+  {% endif %}
+  {% if not visits %}
+  <p class="list_status">No visits for {{ date_db(day) }}.</p>
+  {% else %}
+  <p class="list_status">{{ visits|length }} visitors.</p>
+  {% for key, label in [('patrons', 'Projects'), ('volunteers', 'Volunteering')] if groups[key] %}
+  <h3>{{ groups[key]|length }} {{ label }}</h3>
+  <table class="visits">
+    <tr class="{{ cycle('odd', 'even') }}">
+      <th class="name">Name</th>
+      <th>Role</th>
+      <th class="time">Arrived</th>
+      <th class="time">In</th>
+      <th class="time">Out</th>
+      <th class="note" style="width:350px;">Note</th>
+      <th style="width:30px;"></th>
+      <th></th>
+    </tr>
+    {% for visit in groups[key] %}
+    {% set vp = people[visit.person_id] %}
+    {% set here = day_visits_path(organization, day) %}
+    <tr class="{{ cycle('odd', 'even') }}">
+      <td class="name">
+        {{ link_to(vp.full_name, person_path(organization, vp.id)) }}
+      </td>
+      <td>
+        {{ person_types[vp.id] }}
+      </td>
+      <td class="time">
+        {{ time_short(visit.arrived_at) or '' }}
+      </td>
+      <td class="time">
+        {% if visit.start_at %}
+        {{ time_short(visit.start_at) }}
+        {% else %}
+        {{ link_to('Sign In', sign_in_visit_path(organization, vp.id, visit.id, destination=here), method='put') }}
+        {% endif %}
+      </td>
+      <td class="time">
+        {% if visit.end_at %}
+        {{ time_short(visit.end_at) }}
+        {% elif visit.start_at %}
+        {{ link_to('Sign Out', sign_out_visit_path(organization, vp.id, visit.id, destination=here), method='put') }}
+        {% endif %}
+      </td>
+      <td class="note" style="width:350px;">
+        {{ note_text(notes.get(visit.id)) or '' }}
+      </td>
+      <td style="width:30px;">
+        {{ link_to('Edit', edit_visit_path(organization, vp.id, visit.id, destination=here)) }}
+      </td>
+      <td>
+        {{ link_to('Remove', visit_path(organization, vp.id, visit.id, destination=here), method='delete') }}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endfor %}
+  {% endif %}
+</div>
+<div class="section">
+  <p>
+    See {{ link_to("previous", day_visits_path(organization, day - timedelta(days=1))) }}
+    {% if not is_today %}
+    or {{ link_to("next", day_visits_path(organization, day + timedelta(days=1))) }}
+    {% endif %}
+    day.
+  </p>
+</div>
+{% endblock %}

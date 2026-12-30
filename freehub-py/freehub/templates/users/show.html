@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>{{ user.name }} Profile</h1>
+<ul>
+  {{ labeled_value('Name', user.name) }}
+  {{ labeled_value('Email', user.email) }}
+  {{ labeled_value('Login', user.login) }}
+  {{ labeled_value('Activated at', 'Not yet activated' if user.activated_at is none else datetime_long(user.activated_at)) }}
+</ul>
+{% if g.current_user and g.current_user.id == user.id %}
+{{ link_to('Edit', edit_user_path(user.id)) }}
+{% endif %}
+{% endblock %}

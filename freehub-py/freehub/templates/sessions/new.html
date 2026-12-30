@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import labeled_input with context %}
+{% block content %}
+<h1>Log In</h1>
+{{ form_tag(session_path()) }}
+  <ul>
+    {% call labeled_input('Login', for_='login') %}{{ text_field_tag('login') }}{% endcall %}
+    {% call labeled_input('Password', for_='password') %}{{ password_field_tag('password') }}{% endcall %}
+    <li>
+      {{ check_box_tag('remember_me') }}
+      <label class="choice" for="remember_me">Remember me</label>
+    </li>
+    <li>
+      {{ submit_tag('Log in') }}
+    </li>
+    <li>
+      {{ link_to('Forgot username or password?', forgot_path()) }}
+    </li>
+  </ul>
+</form>
+{% endblock %}

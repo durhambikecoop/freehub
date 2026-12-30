@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  : Visits
+</h1>
+{{ link_to('New visit', new_visit_path(organization, person.id)) }}
+<table>
+  <tr>
+    <th>When</th>
+    <th>Arrived</th>
+    <th>In</th>
+    <th>Out</th>
+    <th>Volunteer</th>
+    <th>Note</th>
+  </tr>
+  {% for visit in visits %}
+  <tr class="{{ cycle('odd', 'even') }}">
+    {% if visit.arrived_at is none %}
+    <td>Error: no arrival time</td>
+    {% else %}
+    <td>{{ time_ago_in_words(visit.arrived_at) }} ago</td>
+    {% endif %}
+    <td>{{ datetime_long(visit.arrived_at) or '' }}</td>
+    <td>{{ time_short(visit.start_at) or '' }}</td>
+    <td>{{ time_short(visit.end_at) or '' }}</td>
+    <td>{{ ruby_str(visit.volunteer | bool) }}</td>
+    <td class="note" style="width:300px;">{{ note_text(notes.get(visit.id)) or '' }}</td>
+    <td>{{ link_to('Show', visit_path(organization, person.id, visit.id)) }}</td>
+    <td>{{ link_to('Edit', edit_visit_path(organization, person.id, visit.id)) }}</td>
+    <td>{{ link_to('Remove', visit_path(organization, person.id, visit.id), confirm='Are you sure?', method='delete') }}</td>
+  </tr>
+  {% endfor %}
+  {% if visits.has_next or visits.has_previous %}
+  <tr class="list_controls">
+    <td colspan="7">
+      <div class="paginating_links">More: {{ paginating_links(visits, visits_path(organization, person.id)) }}</div>
+    </td>
+  </tr>
+  {% endif %}
+</table>
+{% endblock %}

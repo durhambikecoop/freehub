@@ -2,3 +2,8 @@ tmp/
 .idea
 *.iml
 .vscode/
+# Local data and files that must never be committed (member personal data, local notes)
+*.sql.gz
+*.csv
+*.tgz
+freehub-update-plan.md

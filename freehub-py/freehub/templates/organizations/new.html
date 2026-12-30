@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>Register</h1>
+<div class="column left">
+  <p>Sign up for a new Freehub account.</p>
+  <p>
+    After you submit this form you will be able to start using Freehub while your account is pending activation.
+    You will receive an email shortly with a link to permanently activate your account.
+  </p>
+  {{ form_for('organization', {'id': None}, organizations_path()) }}
+    <div class="section organization">
+      <h2>Organization settings</h2>
+      {{ error_messages_for('organization', org_errors) }}
+      <ul>
+        {% include "organizations/_form.html" %}
+      </ul>
+    </div>
+    <div class="section user">
+      <h2>Manager account settings</h2>
+      {{ error_messages_for('user', user_errors) }}
+      <ul>
+        {% set errors = user_errors %}
+        {% include "users/_form.html" %}
+        <li>
+          {{ submit('organization', 'Sign Up') }}
+        </li>
+      </ul>
+    </div>
+  </form>
+</div>
+{% endblock %}

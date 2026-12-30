@@ -1,0 +1,13 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  :
+  {{ link_to('Visits', visits_path(organization, person.id)) }}
+  : New
+</h1>
+{{ form_for('visit', visit, visits_path(organization, person.id)) }}
+  {{ error_messages_for('visit', errors) }}
+  {% include "visits/_form.html" %}
+</form>
+{% endblock %}

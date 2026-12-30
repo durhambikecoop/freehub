@@ -1,0 +1,6 @@
+{% from "_macros.html" import labeled_input with context %}
+{% call labeled_input('Full Name', for_='name') %}{{ text_field('user', 'name', user, errors) }}{% endcall %}
+{% call labeled_input('Email', for_='email') %}{{ text_field('user', 'email', user, errors) }}{% endcall %}
+{% call labeled_input('Login', for_='login') %}{{ text_field('user', 'login', user, errors) }}{% endcall %}
+{% call labeled_input('Password', for_='password') %}{{ password_field('user', 'password', user, errors) }}{% endcall %}
+{% call labeled_input('Confirm Password', for_='password_confirmation') %}{{ password_field('user', 'password_confirmation', user, errors) }}{% endcall %}

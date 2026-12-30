@@ -1,0 +1,36 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>Listing reports</h1>
+<div class="column left">
+  <div class="section">
+    <h2>People</h2>
+    <p>
+      The {{ link_to('People Report', report_path(organization, 'people')) }}
+      lists all people, members and non members, and can be exported as CSV for use in a spreadsheet program.
+    </p>
+  </div>
+  <div class="section">
+    <h2>Services</h2>
+    <p>
+      The {{ link_to('Services Report', report_path(organization, 'services')) }}
+      lists services by type (Membership, Class, Digging Rights) in a date range and can be exported as CSV for use in a spreadsheet program.
+    </p>
+  </div>
+</div>
+<div class="column">
+  <div class="section">
+    <h2>Visits</h2>
+    <p>
+      The {{ link_to('Visits Report', report_path(organization, 'visits')) }}
+      lists visits in a date range and can be exported as CSV for use in a spreadsheet program.
+    </p>
+  </div>
+  <div class="section">
+    <h2>Summary</h2>
+    <p>
+      The {{ link_to('Summary Report', report_path(organization, 'summary')) }}
+      provides a high level view of who is visiting the shop when.
+    </p>
+  </div>
+</div>
+{% endblock %}

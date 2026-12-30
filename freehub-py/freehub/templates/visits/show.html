@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  :
+  {{ link_to('Visits', visits_path(organization, person.id)) }}
+  : Detail
+</h1>
+<ul>
+  {{ labeled_value('Datetime', datetime_long(visit.arrived_at)) }}
+  {{ labeled_value('Volunteer', visit.volunteer | bool) }}
+  {{ labeled_value('Note', note_text(note)) }}
+  {{ labeled_value('Person', person.full_name) }}
+</ul>
+{{ link_to('Edit', edit_visit_path(organization, person.id, visit.id)) }}
+{% endblock %}

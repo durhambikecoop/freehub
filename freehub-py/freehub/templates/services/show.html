@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>
+  {{ link_to(person.full_name, person_path(organization, person.id)) }}
+  :
+  {{ link_to('Services', services_path(organization, person.id)) }}
+  : Detail
+</h1>
+<ul>
+  {{ labeled_value('Service type', m.service_type_name(service.service_type_id)) }}
+  {{ labeled_value('Start date', date_db(service.start_date)) }}
+  {{ labeled_value('End date', date_db(service.end_date)) }}
+  {{ labeled_value('Paid', service.paid) }}
+  {{ labeled_value('Volunteered', service.volunteered) }}
+  {{ labeled_value('Note', note_text(note)) }}
+  {{ userstamp_labeled_values(service) }}
+</ul>
+{{ link_to('Edit', edit_service_path(organization, person.id, service.id)) }}
+{% endblock %}

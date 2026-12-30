@@ -1,0 +1,127 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import membership_items with context %}
+{% block head %}
+{{ stylesheet_link_tag('people') }}
+{{ stylesheet_link_tag('tags') }}
+{{ javascript_include_tag('tags.jquery.js') }}
+<script type="text/javascript">
+  //<![CDATA[
+    (function($)
+    {
+      $(function()
+      {
+        $('.tags_control').tags_control();
+        $('#visit_submit').focus();
+      });
+    })(jQuery);
+  //]]>
+</script>
+{% endblock %}
+{% block content %}
+<h1>{{ person.full_name }}</h1>
+<ul id="summary">
+  <li class="person_type">
+    {{ person_type }}
+  </li>
+  <li>Has volunteered {{ volunteer_hours }} hours since {{ date_short(since) }}</li>
+  <li>Average volunteer hours per month: {{ volunteer_avg }}</li>
+  <li>Has used {{ project_hours }} project hours since {{ date_short(since) }}</li>
+  <li>Average project hours per month: {{ project_avg }}</li>
+  {{ membership_items(membership, person, organization) }}
+  <li>{{ person.email or '' }}</li>
+  <li>{{ person.postal_code or '' }}</li>
+  <li>{{ link_to("Edit " ~ (person.first_name or ''), edit_person_path(organization, person.id)) }}</li>
+  <li>&nbsp;</li>
+  <li>{% set tag_person = person %}{% include "taggings/_index.html" %}</li>
+</ul>
+<div id="sign_in">
+  <h2>Sign {{ person.first_name }} In</h2>
+  {% set new_visit = {'id': None, 'volunteer': true if person.staff else false} %}
+  {{ form_for('visit', new_visit, visits_path(organization, person.id)) }}
+    {{ hidden_field_tag('destination', today_visits_path(organization)) }}
+    <ul>
+      <li>
+        {{ radio_button('visit', 'volunteer', false, new_visit) }}
+        <label class="inline" for="visit_volunteer_false">Project</label>
+        {{ radio_button('visit', 'volunteer', true, new_visit) }}
+        <label class="inline" for="visit_volunteer_true">Volunteer</label>
+      </li>
+      <li>
+        {{ text_area('note', 'text', none, none, style='display:none;') }}
+        {{ link_to_function("Add Note", "Element.show('note_text');Element.hide('add_note_link')", id='add_note_link') }}
+      </li>
+      <li>
+        {{ submit('visit', 'Sign In') }}
+      </li>
+    </ul>
+  </form>
+</div>
+<div class="section">
+  <div class="column left" id="visits">
+    <h2>Recent Visits</h2>
+    {{ link_to('Add a Visit', new_visit_path(organization, person.id), class='add_link') }}
+    {% if visits.empty %}
+    <p class="list_status">No past visits.</p>
+    {% else %}
+    <table class="visits">
+      {% for visit in visits %}
+      <tr class="{{ cycle('odd', 'even', name='visits') }}">
+        <td class="what">{{ 'Volunteered' if visit.volunteer else 'Project' }}</td>
+        <td class="time">{{ ruby_round((visit.duration or 0.0) / 3600, 2) }} hours </td>
+        {% if visit.arrived_at is none %}
+        <td class="when">Error: no record of arrival</td>
+        {% else %}
+        <td class="when" title="{{ datetime_long(visit.arrived_at) }}">{{ time_ago_in_words(visit.arrived_at) }} ago</td>
+        {% endif %}
+        <td class="note">{{ note_text(visit_notes.get(visit.id)) or '' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p>
+      {{ link_to("See All " ~ visits.size ~ " Visits with Details", visits_path(organization, person.id)) }}
+    </p>
+    {% endif %}
+  </div>
+  <div class="column" id="services">
+    <h2>Current Services</h2>
+    {{ link_to('Add A Service', new_service_path(organization, person.id), class='add_link') }}
+    {% if services.empty %}
+    <p class="list_status">No past services.</p>
+    {% else %}
+    <ul>
+      {% for service in services %}
+      <li class="{{ cycle('odd', 'even', name='services') }}">
+        <span class="what">{{ m.service_type_name(service.service_type_id) }}</span>
+        <span class="when">{{ 'Ends' if service.end_date and service.end_date >= server_today() else 'Ended' }} {{ date_short(service.end_date) or '' }}</span>
+        {% if service_notes.get(service.id) %}
+        <span class="note">{{ note_text(service_notes.get(service.id)) }}</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p>
+      {{ link_to("See All " ~ services.size ~ " Services with Details", services_path(organization, person.id)) }}
+    </p>
+    {% endif %}
+  </div>
+</div>
+<div class="section" id="notes">
+  <h2>Recent Notes</h2>
+  {{ link_to('Add A Note', new_note_path(organization, person.id), class='add_link') }}
+  {% if not notes %}
+  <p class="list_status">No past notes.</p>
+  {% else %}
+  <ul>
+    {% for note in notes %}
+    <li class="{{ cycle('odd', 'even', name='notes') }}">
+      <span class="what">{{ user_link(note.created_by_id) or '' }} {{ time_ago_in_words(note.created_at) }} ago said:</span>
+      <span class="note">{{ note_text(note) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p>
+    {{ link_to("See All " ~ notes_count ~ " Notes.", notes_path(organization, person.id)) }}
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

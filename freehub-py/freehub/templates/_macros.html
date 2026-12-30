@@ -1,0 +1,24 @@
+{% macro labeled_input(label, for_=None, required=False) -%}
+<li>
+  <label class="desc"{% if for_ %} for="{{ for_ }}"{% endif %}>
+    {{ label }}
+    {% if required %}
+    <span class="req">*</span>
+    {% endif %}
+  </label>
+  {{ caller() }}
+</li>
+{%- endmacro %}
+
+{% macro membership_items(membership, person, org, renew_links=True) -%}
+{% if not membership %}
+<li>Not a member</li>
+{% if renew_links %}<li>{{ link_to('Create Membership', new_service_path(org, person.id)) }}</li>{% endif %}
+{% elif m.service_current(membership) %}
+<li class="current">Membership expires {{ date_short(membership.end_date) }}</li>
+{% if renew_links %}<li>{{ link_to('Renew', new_service_path(org, person.id)) }}</li>{% endif %}
+{% else %}
+<li class="expired">Membership expired {{ date_short(membership.end_date) }}</li>
+{% if renew_links %}<li>{{ link_to('Renew', new_service_path(org, person.id)) }}</li>{% endif %}
+{% endif %}
+{%- endmacro %}
