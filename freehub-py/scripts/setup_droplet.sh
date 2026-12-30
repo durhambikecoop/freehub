@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
-# Set up Freehub on a fresh Ubuntu 24.04 droplet (DEPLOY.md steps 2-7 and 9, in one go).
+# Set up or update Freehub on an Ubuntu 24.04 droplet (DEPLOY.md steps 2-7 and 9, in one go).
 #
-# Before running, upload two files to /tmp on the droplet:
-#   /tmp/freehub-py.tgz   the app (see DEPLOY.md step 4 for the tar command)
-#   /tmp/freehub.sql.gz   the database dump to load
-# Then, as root on the droplet:
-#   bash /tmp/setup_droplet.sh
+# First time, as root on the droplet:
+#   apt-get install -y git
+#   git clone -b python-rewrite https://github.com/durhambikecoop/freehub.git /srv/freehub/repo
+#   (upload the database dump to /tmp/freehub.sql.gz)
+#   bash /srv/freehub/repo/freehub-py/scripts/setup_droplet.sh
 #
-# Safe to run again: it skips what is already done, and only loads the dump into an empty database.
+# Run it again at any time to update: it pulls the latest code from GitHub, installs any new dependencies and
+# restarts the app. It skips what is already done, and only loads the dump into an empty database.
 # HTTPS is a separate, interactive step at the end (certbot asks you to accept Let's Encrypt's terms).
 set -euo pipefail
+{   # read the whole script before running it: git pull may replace this file while it runs
 
 DOMAIN=freehub.durhambikecoop.org
 SERVER_IP=137.184.254.135
-APP=/srv/freehub/app
+REPO_URL=https://github.com/durhambikecoop/freehub.git
+BRANCH=python-rewrite              # change to master once the rewrite is merged
+REPO=/srv/freehub/repo
+APP=$REPO/freehub-py               # change to $REPO once the app moves to the top of the repository
 
 [ "$(id -u)" = 0 ] || { echo "Run as root."; exit 1; }
-[ -f /tmp/freehub-py.tgz ] || { echo "Upload /tmp/freehub-py.tgz first."; exit 1; }
 
 echo "== Packages, timezone, firewall, swap"
 apt-get update -q
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv mysql-server nginx certbot python3-certbot-nginx
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv git mysql-server nginx certbot python3-certbot-nginx
 timedatectl set-timezone UTC
 ufw allow OpenSSH >/dev/null && ufw allow 'Nginx Full' >/dev/null && ufw --force enable
 if ! swapon --show | grep -q /swapfile; then
@@ -61,12 +65,17 @@ fi
 
 echo "== App"
 id freehub >/dev/null 2>&1 || adduser --system --group --home /srv/freehub freehub
-mkdir -p "$APP"
-tar -xzf /tmp/freehub-py.tgz -C "$APP" --strip-components=1
-rm -rf "$APP/instance"
+if [ -d "$REPO/.git" ]; then
+  git -C "$REPO" fetch -q origin "$BRANCH"
+  git -C "$REPO" checkout -q "$BRANCH"
+  git -C "$REPO" merge -q --ff-only "origin/$BRANCH"
+else
+  git clone -q -b "$BRANCH" "$REPO_URL" "$REPO"
+fi
+echo "   code at $(git -C "$REPO" log -1 --format='%h %s')"
 [ -d "$APP/.venv" ] || python3 -m venv "$APP/.venv"
 "$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
-chown -R root:freehub "$APP" && chmod -R g+rX,o-rwx "$APP"
+chown -R root:freehub "$REPO" && chmod -R g+rX,o-rwx "$REPO"
 
 if [ ! -f /etc/freehub.env ]; then
   cat > /etc/freehub.env <<EOF
@@ -86,7 +95,7 @@ EOF
   chown root:freehub /etc/freehub.env && chmod 640 /etc/freehub.env
 fi
 
-cat > /etc/systemd/system/freehub.service <<'EOF'
+cat > /etc/systemd/system/freehub.service <<EOF
 [Unit]
 Description=Freehub
 After=network.target mysql.service
@@ -95,9 +104,9 @@ Requires=mysql.service
 [Service]
 User=freehub
 Group=freehub
-WorkingDirectory=/srv/freehub/app
+WorkingDirectory=$APP
 EnvironmentFile=/etc/freehub.env
-ExecStart=/srv/freehub/app/.venv/bin/python run.py --production
+ExecStart=$APP/.venv/bin/python run.py --production
 Restart=always
 RestartSec=3
 
@@ -139,6 +148,9 @@ sleep 2
 if curl -fsS -o /dev/null http://127.0.0.1:8000/; then
   echo
   echo "Freehub is running: http://${SERVER_IP}/  (and http://${DOMAIN}/ once DNS points here)"
+  if [ -d /srv/freehub/app ]; then
+    echo "The old uploaded copy in /srv/freehub/app is no longer used: rm -rf /srv/freehub/app"
+  fi
 else
   echo "The app did not answer; check: journalctl -u freehub -n 50"; exit 1
 fi
@@ -150,3 +162,5 @@ Next, once ${DOMAIN} has an A record pointing to ${SERVER_IP}:
   echo SESSION_COOKIE_SECURE=1 >> /etc/freehub.env
   systemctl restart freehub
 EOF
+exit 0
+}

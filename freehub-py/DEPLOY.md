@@ -11,19 +11,27 @@ already in `requirements.txt`.
 ## Quick path: the setup script
 
 `scripts/setup_droplet.sh` does steps 2 to 7 and step 9 below in one run, for the Durham Bike Coop droplet
-(`freehub.durhambikecoop.org`, `137.184.254.135`; edit the two lines at its top for another server). From
-`F:\freehub` on your computer:
+(`freehub.durhambikecoop.org`, `137.184.254.135`; edit the lines at its top for another server). It gets the code
+from GitHub (`durhambikecoop/freehub`, branch `python-rewrite` until the rewrite is merged into `master`).
+
+Upload the database dump from `F:\freehub` on your computer:
 
 ```sh
-tar --exclude=.venv --exclude=instance --exclude=__pycache__ -czf freehub-py.tgz freehub-py
-scp freehub-py.tgz freehub-py/scripts/setup_droplet.sh root@137.184.254.135:/tmp/
 scp freehub_for_all_development.20261229-231510.sql.gz root@137.184.254.135:/tmp/freehub.sql.gz
-ssh root@137.184.254.135 bash /tmp/setup_droplet.sh
+```
+
+Then on the droplet, as root:
+
+```sh
+apt-get install -y git
+git clone -b python-rewrite https://github.com/durhambikecoop/freehub.git /srv/freehub/repo
+bash /srv/freehub/repo/freehub-py/scripts/setup_droplet.sh
 ```
 
 It creates the app's own MySQL user with a random password, which is stored only in `/etc/freehub.env`. Email
 starts in log mode (step 5 explains how to set up a mail service). It ends by printing the HTTPS commands for
-step 8. The steps below explain what it does, and are the way to set up a server by hand.
+step 8. Running it again updates the app (see Updating the app later). The steps below explain what it does, and
+are the way to set up a server by hand.
 
 ## 1. Create the droplet
 
@@ -85,31 +93,19 @@ rm /tmp/freehub_for_all_development.*.sql.gz
 
 ## 4. Install the app
 
+The code comes from GitHub. The repository holds the old Rails app too; the Python app is its `freehub-py` folder.
+
 ```sh
 sudo adduser --system --group --home /srv/freehub freehub
-sudo chown deploy:freehub /srv/freehub && mkdir /srv/freehub/app
+sudo git clone -b python-rewrite https://github.com/durhambikecoop/freehub.git /srv/freehub/repo
+cd /srv/freehub/repo/freehub-py
+sudo python3 -m venv .venv
+sudo .venv/bin/pip install -r requirements.txt
+sudo chown -R root:freehub /srv/freehub/repo && sudo chmod -R g+rX,o-rwx /srv/freehub/repo
 ```
 
-Copy the code up from your computer. Leave out the local virtualenv and the `instance` folder, which holds the
-local test database:
-
-```sh
-# on your computer, from F:\freehub (Git Bash or PowerShell; Windows 10 includes tar and scp)
-tar --exclude=.venv --exclude=instance --exclude=__pycache__ -czf freehub-py.tgz freehub-py
-scp freehub-py.tgz deploy@NEW-DROPLET-IP:/tmp/
-# on the droplet
-tar -xzf /tmp/freehub-py.tgz -C /srv/freehub/app --strip-components=1 && rm /tmp/freehub-py.tgz
-```
-
-Once `freehub-py` is committed to the GitHub repository, `git clone` works instead. Then install the dependencies on the droplet:
-
-```sh
-cd /srv/freehub/app
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-```
-
-The code lives in `/srv/freehub/app`. The app runs as the `freehub` system user, which can read it but not change it.
+The app runs as the `freehub` system user, which can read the code but not change it. Use branch `master`
+instead of `python-rewrite` once the rewrite is merged.
 
 ## 5. Configuration
 
@@ -169,9 +165,9 @@ Requires=mysql.service
 [Service]
 User=freehub
 Group=freehub
-WorkingDirectory=/srv/freehub/app
+WorkingDirectory=/srv/freehub/repo/freehub-py
 EnvironmentFile=/etc/freehub.env
-ExecStart=/srv/freehub/app/.venv/bin/python run.py --production
+ExecStart=/srv/freehub/repo/freehub-py/.venv/bin/python run.py --production
 Restart=always
 RestartSec=3
 
@@ -261,14 +257,22 @@ Everyone has to log in once on the new site. Passwords are unchanged.
 
 ## Updating the app later
 
+Push the change to GitHub, then on the droplet run the setup script again:
+
 ```sh
-cd /srv/freehub/app
-# replace the code (git pull, or copy the new freehub-py files over it), then:
-.venv/bin/pip install -r requirements.txt
-sudo systemctl restart freehub
+bash /srv/freehub/repo/freehub-py/scripts/setup_droplet.sh
 ```
 
-Take a database backup before any update that comes with migration scripts.
+It pulls the latest code on its branch, installs any new dependencies and restarts the app; everything else it
+finds already done. Take a database backup first for any update that comes with migration scripts.
+
+To update by hand instead:
+
+```sh
+cd /srv/freehub/repo && sudo git pull --ff-only
+sudo freehub-py/.venv/bin/pip install -r freehub-py/requirements.txt
+sudo systemctl restart freehub
+```
 
 ## Checking on it
 
@@ -282,6 +286,6 @@ Take a database backup before any update that comes with migration scripts.
 To set someone's password from the command line, for example if the only super admin is locked out:
 
 ```sh
-cd /srv/freehub/app
+cd /srv/freehub/repo/freehub-py
 sudo -u freehub bash -c 'set -a; . /etc/freehub.env; .venv/bin/python scripts/manage_user.py password LOGIN'
 ```
