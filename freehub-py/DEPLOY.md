@@ -283,9 +283,10 @@ sudo systemctl restart freehub
 | nginx errors | `sudo tail -f /var/log/nginx/error.log` |
 | Restart | `sudo systemctl restart freehub` |
 
-To set someone's password from the command line, for example if the only super admin is locked out:
+To set someone's password from the command line, for example if the only super admin is locked out
+(`manage_user.py` also creates users and changes their access; run it without arguments for the list):
 
 ```sh
 cd /srv/freehub/repo/freehub-py
-sudo -u freehub bash -c 'set -a; . /etc/freehub.env; .venv/bin/python scripts/manage_user.py password LOGIN'
+sudo -u freehub env $(grep -v '^#' /etc/freehub.env | xargs) .venv/bin/python scripts/manage_user.py password LOGIN
 ```
